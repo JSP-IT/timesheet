@@ -1,0 +1,44 @@
+@page "/admin/settings"
+@inherits WorkPage
+@inject AdminService Admin
+
+<PageTitle>@T["nav.settings"] – @T["app.name"]</PageTitle>
+<div class="page-head"><h1>@T["nav.settings"]</h1></div>
+
+<Ready>
+<form class="card card-body stack" @onsubmit="SaveAsync">
+    @if (Message is not null)
+    {
+        <div class="alert alert-error" role="alert">@Message</div>
+    }
+    else if (saved)
+    {
+        <div class="alert alert-ok" role="status">@T["account.saved"]</div>
+    }
+    <div class="field">
+        <label for="s-name">@T["settings.organization"]</label>
+        <input id="s-name" class="input" maxlength="200" @bind="name" />
+        <span class="hint">@T["settings.organization_hint"]</span>
+    </div>
+    <div class="field">
+        <label for="s-zone">@T["settings.time_zone"]</label>
+        <TimeZoneInput Id="s-zone" @bind-Value="zone" />
+        <span class="hint">@T["settings.time_zone_hint"]</span>
+    </div>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">@T["app.save"]</button></div>
+</form>
+</Ready>
+
+@code {
+    private string? name;
+    private string? zone;
+    private bool saved;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await Admin.SettingsAsync();
+        (name, zone) = (settings.OrganizationName, settings.TimeZoneId);
+    }
+
+    private async Task SaveAsync() => saved = await TryAsync(actor => Admin.SaveSettingsAsync(actor, name, zone));
+}

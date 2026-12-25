@@ -1,0 +1,56 @@
+@page "/approvals"
+@inherits WorkPage
+@attribute [Authorize(Roles = "Supervisor,Admin")]
+@inject WeekService Weeks
+
+<PageTitle>@T["nav.approvals"] – @T["app.name"]</PageTitle>
+
+<div class="page-head">
+    <div>
+        <h1>@T["nav.approvals"]</h1>
+        <p>@T["approvals.subtitle"]</p>
+    </div>
+</div>
+
+<section class="card">
+    @if (Message is not null)
+    {
+        <div class="alert alert-error" role="alert">@Message</div>
+    }
+    else if (pending is { Count: 0 })
+    {
+        <p class="card-body muted">@T["approvals.none"]</p>
+    }
+    else if (pending is not null)
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">@T["report.person"]</th>
+                        <th scope="col">@T["week.week"]</th>
+                        <th scope="col" class="num">@T["week.total"]</th>
+                        <th scope="col" class="num">@T["week.billable"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var week in pending)
+                    {
+                        <tr>
+                            <td><a href="/people/@week.UserId/@week.Week"><strong>@week.Name</strong></a></td>
+                            <td>@week.Week.Number · @Formats.Date(week.Week.Monday) – @Formats.Date(week.Week.Sunday)</td>
+                            <td class="num">@Duration.Format(week.Minutes)</td>
+                            <td class="num">@Duration.Format(week.BillableMinutes)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    private List<PendingWeek>? pending;
+
+    protected override Task OnInitializedAsync() => TryAsync(async actor => pending = await Weeks.PendingAsync(actor));
+}

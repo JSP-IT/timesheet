@@ -1,0 +1,54 @@
+@page "/account"
+@inherits WorkPage
+@inject AdminService Admin
+
+<PageTitle>@T["nav.account"] – @T["app.name"]</PageTitle>
+<div class="page-head"><h1>@T["nav.account"]</h1></div>
+
+<Ready>
+<div class="stack">
+    <form class="card card-body stack" @onsubmit="SaveAsync">
+        @if (Message is not null)
+        {
+            <div class="alert alert-error" role="alert">@Message</div>
+        }
+        else if (saved)
+        {
+            <div class="alert alert-ok" role="status">@T["account.saved"]</div>
+        }
+        <div class="field">
+            <label for="a-zone">@T["account.time_zone"]</label>
+            <TimeZoneInput Id="a-zone" @bind-Value="zone" />
+            <span class="hint">@T["account.time_zone_hint", settings?.TimeZoneId]</span>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">@T["app.save"]</button>
+            <a class="btn btn-secondary" href="/account/password">@T["password.title"]</a>
+        </div>
+    </form>
+    <section class="card card-body stack-sm">
+        <h2>@T["account.data"]</h2>
+        <p class="muted">@T["account.data_text"]</p>
+        <div><a class="btn btn-secondary" href="/people/@me/personal-data.json" download>@T["account.export"]</a></div>
+    </section>
+</div>
+</Ready>
+
+@code {
+    [Inject]
+    private AccountService Users { get; set; } = default!;
+
+    private Settings? settings;
+    private string? zone;
+    private bool saved;
+    private int me;
+
+    protected override Task OnInitializedAsync() => TryAsync(async actor =>
+    {
+        me = actor.UserId;
+        settings = await Admin.SettingsAsync();
+        zone = (await Users.GetAsync(actor.UserId))?.TimeZoneId;
+    });
+
+    private async Task SaveAsync() => saved = await TryAsync(actor => Admin.SaveOwnTimeZoneAsync(actor, zone));
+}

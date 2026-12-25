@@ -1,0 +1,468 @@
+@page "/"
+@page "/week/{WeekId}"
+@page "/people/{UserId:int}/{WeekId}"
+@inherits WorkPage
+@inject WeekService Weeks
+@inject TimeEntryService Entries
+@inject AdminService Admin
+@inject NavigationManager Navigation
+
+<PageTitle>@T["nav.week"] – @T["app.name"]</PageTitle>
+
+@if (view is null)
+{
+    @if (Message is not null)
+    {
+        <div class="alert alert-error" role="alert">@Message</div>
+    }
+    return;
+}
+
+<div class="page-head">
+    <div>
+        <h1>@(IsOwn ? T["week.mine"] : view.Person.Name)</h1>
+        <p>@T["week.week"] @view.Week.Number · @Formats.Date(view.Week.Monday) – @Formats.Date(view.Week.Sunday)
+            <span class="@StatusClass" id="week-status">@T["status." + view.Status.ToString().ToLowerInvariant()]</span></p>
+    </div>
+    <div class="row">
+        <a class="btn btn-ghost btn-sm" href="@Href(view.Week.AddWeeks(-1))">← @T["week.previous"]</a>
+        <a class="btn btn-ghost btn-sm" href="@Href(view.Week.AddWeeks(1))">@T["week.next"] →</a>
+    </div>
+</div>
+
+@if (Message is not null)
+{
+    <div class="alert alert-error mb-1" role="alert">@Message</div>
+}
+
+@if (view.Status == WeekStatus.Returned && view.Events.Count > 0)
+{
+    <div class="alert alert-warn mb-1" role="status"><strong>@view.Events[^1].ActorName:</strong> @view.Events[^1].Note</div>
+}
+
+<Ready>
+<div class="stack">
+    @if (IsOwn && !Locked)
+    {
+        @if (editing is null && view.Week.Contains(today))
+        {
+            <section class="card card-body">
+                @if (running is null)
+                {
+                    <div class="timer">
+                        <div class="field">
+                            <label for="timer-project">@T["entry.project"]</label>
+                            <select id="timer-project" class="input" @bind="timerProject">
+                                <option value="0">@T["entry.no_project"]</option>
+                                @foreach (var project in projects)
+                                {
+                                    <option value="@project.Id">@ProjectName(project)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="timer-text">@T["entry.description"]</label>
+                            <input id="timer-text" class="input" maxlength="500" @bind="timerText" />
+                        </div>
+                        <button type="button" class="btn btn-primary" @onclick="StartAsync">@T["timer.start"]</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="row-between">
+                        <p><strong>@T["timer.running", Formats.Time(WeekReport.Clock(running).ToLocal(running.StartUtc!.Value))]</strong>
+                            @(running.Project is null ? "" : ProjectName(running.Project)) @running.Description</p>
+                        <div class="row">
+                            <button type="button" class="btn btn-primary" @onclick="StopAsync">@T["timer.stop"]</button>
+                            <button type="button" class="btn btn-ghost" @onclick="() => DeleteAsync(running)">@T["timer.discard"]</button>
+                        </div>
+                    </div>
+                }
+            </section>
+        }
+
+        <form class="card card-body stack" @onsubmit="SaveAsync" id="entry-form">
+            <h2>@(editing is null ? T["entry.add"] : T["entry.edit"])</h2>
+            <div class="time-fields">
+                <div class="field">
+                    <label for="e-date">@T["entry.date"]</label>
+                    <select id="e-date" class="input" @bind="date">
+                        @foreach (var day in view.Week.Days.Where(d => d <= today))
+                        {
+                            <option value="@Iso(day)">@Formats.ShortDay(day)</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="e-start">@T["entry.start"]</label>
+                    <input id="e-start" type="time" class="input" @bind="start" />
+                </div>
+                <div class="field">
+                    <label for="e-end">@T["entry.end"]</label>
+                    <input id="e-end" type="time" class="input" @bind="end" />
+                </div>
+                <div class="field">
+                    <label for="e-duration">@T["entry.or_duration"]</label>
+                    <input id="e-duration" class="input" maxlength="20" placeholder="7:30" @bind="duration" />
+                </div>
+            </div>
+            @if (askStart || askEnd)
+            {
+                <p class="hint">@T["entry.repeated_hint"]</p>
+                <div class="time-fields">
+                    @if (askStart)
+                    {
+                        <div class="field">
+                            <label for="e-start-occurrence">@T["entry.start"]</label>
+                            <select id="e-start-occurrence" class="input" @bind="startOccurrence">
+                                <option value="@Occurrence.First">@T["entry.first"]</option>
+                                <option value="@Occurrence.Second">@T["entry.second"]</option>
+                            </select>
+                        </div>
+                    }
+                    @if (askEnd)
+                    {
+                        <div class="field">
+                            <label for="e-end-occurrence">@T["entry.end"]</label>
+                            <select id="e-end-occurrence" class="input" @bind="endOccurrence">
+                                <option value="@Occurrence.First">@T["entry.first"]</option>
+                                <option value="@Occurrence.Second">@T["entry.second"]</option>
+                            </select>
+                        </div>
+                    }
+                </div>
+            }
+            <div class="field">
+                <label for="e-project">@T["entry.project"]</label>
+                <select id="e-project" class="input" value="@projectId" @onchange="ChooseProject">
+                    <option value="0">@T["entry.no_project"]</option>
+                    @foreach (var project in Choices)
+                    {
+                        <option value="@project.Id">@ProjectName(project)</option>
+                    }
+                </select>
+            </div>
+            <div class="field">
+                <label for="e-text">@T["entry.description"]</label>
+                <input id="e-text" class="input" maxlength="500" @bind="description" />
+            </div>
+            <label class="check"><input id="e-billable" type="checkbox" @bind="billable" disabled="@(projectId == 0)" /> <span>@T["entry.billable"]</span></label>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">@T["app.save"]</button>
+                @if (editing is not null)
+                {
+                    <button type="button" class="btn btn-ghost" @onclick="Clear">@T["app.cancel"]</button>
+                }
+            </div>
+        </form>
+    }
+
+    <section class="card">
+        <div class="card-body row-between">
+            <div class="week-totals">
+                <div>@T["week.total"]<strong id="week-total">@Duration.Format(view.Minutes)</strong></div>
+                <div>@T["week.billable"]<strong>@Duration.Format(view.BillableMinutes)</strong></div>
+            </div>
+            <div class="row">
+                <a class="btn btn-ghost btn-sm" href="@Report("csv")" download>CSV</a>
+                <a class="btn btn-ghost btn-sm" href="@Report("pdf")" download>PDF</a>
+            </div>
+        </div>
+        @if (view.Entries.Count == 0)
+        {
+            <p class="card-body muted">@T["week.empty"]</p>
+        }
+        else
+        {
+            <div class="table-wrap">
+                <table class="table entries">
+                    <thead>
+                        <tr>
+                            <th scope="col">@T["entry.time"]</th>
+                            <th scope="col">@T["entry.project"]</th>
+                            <th scope="col">@T["entry.description"]</th>
+                            <th scope="col" class="num">@T["entry.duration"]</th>
+                            <th scope="col"><span class="sr-only">@T["app.actions"]</span></th>
+                        </tr>
+                    </thead>
+                    @foreach (var day in view.Entries.GroupBy(e => e.WorkDate))
+                    {
+                        <tbody>
+                            <tr class="day-row">
+                                <th scope="rowgroup" colspan="3">@Formats.LongDate(day.Key)</th>
+                                <th class="num">@Duration.Format(day.Sum(e => e.Minutes))</th>
+                                <td></td>
+                            </tr>
+                            @foreach (var entry in day)
+                            {
+                                <tr>
+                                    <td class="nowrap">@(entry.StartUtc is null ? "–" : WeekReport.Times(entry))</td>
+                                    <td class="e-project">@(entry.Project is null ? "–" : ProjectName(entry.Project))
+                                        @if (entry.IsBillable)
+                                        {
+                                            <span class="badge badge-brand">@T["entry.billable"]</span>
+                                        }
+                                    </td>
+                                    <td class="e-text">@entry.Description</td>
+                                    <td class="num">@(entry.IsRunning ? "…" : Duration.Format(entry.Minutes))</td>
+                                    <td class="num e-actions">
+                                        @if (IsOwn && !Locked && !entry.IsRunning)
+                                        {
+                                            <button type="button" class="btn btn-ghost btn-sm" @onclick="() => Edit(entry)">@T["app.edit"]</button>
+                                            <button type="button" class="btn btn-ghost btn-sm" @onclick="() => DeleteAsync(entry)">@T["app.delete"]</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    }
+                </table>
+            </div>
+        }
+    </section>
+
+    <section class="card card-body stack-sm">
+        @if (IsOwn)
+        {
+            @if (!Locked)
+            {
+                <p class="muted">@T["week.submit_hint"]</p>
+                <div><button type="button" class="btn btn-primary" @onclick="() => StepAsync(a => Weeks.SubmitAsync(a, view.Week, view.Version))">@T["week.submit"]</button></div>
+            }
+            else if (view.Status == WeekStatus.Submitted)
+            {
+                <p class="muted">@T["week.submitted_hint"]</p>
+                <div><button type="button" class="btn btn-secondary" @onclick="() => StepAsync(a => Weeks.WithdrawAsync(a, view.Week, view.Version))">@T["week.withdraw"]</button></div>
+            }
+            else
+            {
+                <p class="muted">@T["week.approved_hint"]</p>
+            }
+        }
+        else if (Locked)
+        {
+            <div class="field">
+                <label for="w-note">@T["week.note"]</label>
+                <textarea id="w-note" class="input" rows="2" maxlength="1000" @bind="note"></textarea>
+                <span class="hint">@T["week.note_hint"]</span>
+            </div>
+            <div class="form-actions">
+                @if (view.Status == WeekStatus.Submitted)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="() => StepAsync(a => Weeks.ApproveAsync(a, view.Person.Id, view.Week, view.Version, note))">@T["week.approve"]</button>
+                    <button type="button" class="btn btn-secondary" @onclick="() => StepAsync(a => Weeks.ReturnAsync(a, view.Person.Id, view.Week, view.Version, note))">@T["week.return"]</button>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-secondary" @onclick="() => StepAsync(a => Weeks.ReopenAsync(a, view.Person.Id, view.Week, view.Version, note))">@T["week.reopen"]</button>
+                }
+            </div>
+        }
+        @if (view.Events.Count > 0)
+        {
+            <h2>@T["week.history"]</h2>
+            <ul>
+                @foreach (var step in view.Events)
+                {
+                    <li>@Formats.DateTime(Local(step.Utc)) · @T["step." + step.Kind.ToString().ToLowerInvariant()] · @step.ActorName · @Duration.Format(step.Minutes) @(step.Note is null ? "" : "– " + step.Note)</li>
+                }
+            </ul>
+        }
+    </section>
+</div>
+</Ready>
+
+@code {
+    [Parameter]
+    public string? WeekId { get; set; }
+
+    [Parameter]
+    public int? UserId { get; set; }
+
+    [Inject]
+    private ClockService Clocks { get; set; } = default!;
+
+    private WeekView? view;
+    private TimeEntry? running;
+    private TimeEntry? editing;
+    private List<Project> projects = [];
+    private ZoneClock? clock;
+    private DateOnly today;
+    private int me;
+
+    private string date = "";
+    private TimeOnly? start;
+    private TimeOnly? end;
+    private string? duration;
+    private int projectId;
+    private string? description;
+    private bool billable;
+    private bool askStart;
+    private bool askEnd;
+    private Occurrence startOccurrence;
+    private Occurrence endOccurrence;
+    private int timerProject;
+    private string? timerText;
+    private string? note;
+
+    private bool IsOwn => view!.Person.Id == me;
+
+    private bool Locked => view!.Status is WeekStatus.Submitted or WeekStatus.Approved;
+
+    /// <summary>The open projects, and the closed one that the entry being edited already has.</summary>
+    private IEnumerable<Project> Choices =>
+        editing?.Project is { } own && projects.All(p => p.Id != own.Id) ? projects.Append(own) : projects;
+
+    private string StatusClass => view!.Status switch
+    {
+        WeekStatus.Approved => "badge badge-ok",
+        WeekStatus.Submitted => "badge badge-brand",
+        WeekStatus.Returned => "badge badge-warn",
+        _ => "badge",
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        view = null;
+        await TryAsync(async actor =>
+        {
+            me = actor.UserId;
+            clock = await Clocks.ForAsync(actor);
+            today = clock.Today;
+            projects = await Admin.ProjectsAsync(openOnly: true);
+            await LoadAsync(actor);
+            Clear();
+        });
+    }
+
+    private async Task LoadAsync(Actor actor)
+    {
+        var week = IsoWeek.Of(today);
+        if (WeekId is not null && !IsoWeek.TryParse(WeekId, out week))
+        {
+            throw new WorkException("not_found");
+        }
+        view = await Weeks.GetAsync(actor, UserId ?? actor.UserId, week);
+        running = IsOwn ? await Entries.RunningAsync(actor) : null;
+    }
+
+    private void Clear()
+    {
+        editing = null;
+        date = Iso(view!.Week.Contains(today) ? today : view.Week.Monday);
+        (start, end, duration, projectId, description, billable) = (null, null, null, 0, null, false);
+        (askStart, askEnd, startOccurrence, endOccurrence) = (false, false, Occurrence.First, Occurrence.First);
+    }
+
+    private void Edit(TimeEntry entry)
+    {
+        Clear();
+        editing = entry;
+        date = Iso(entry.WorkDate);
+        if (entry is { StartUtc: { } from, EndUtc: { } to })
+        {
+            var zone = WeekReport.Clock(entry);
+            (start, end) = (TimeOnly.FromDateTime(zone.ToLocal(from)), TimeOnly.FromDateTime(zone.ToLocal(to)));
+            (askStart, askEnd) = (zone.Zone.IsAmbiguousTime(zone.ToLocal(from)), zone.Zone.IsAmbiguousTime(zone.ToLocal(to)));
+            startOccurrence = zone.IsSecondOccurrence(from) ? Occurrence.Second : Occurrence.First;
+            endOccurrence = zone.IsSecondOccurrence(to) ? Occurrence.Second : Occurrence.First;
+        }
+        else
+        {
+            duration = Duration.Format(entry.Minutes);
+        }
+        (projectId, description, billable) = (entry.ProjectId ?? 0, entry.Description, entry.IsBillable);
+    }
+
+    private void ChooseProject(ChangeEventArgs e)
+    {
+        projectId = int.Parse((string)e.Value!, System.Globalization.CultureInfo.InvariantCulture);
+        billable = projects.Find(p => p.Id == projectId)?.BillableByDefault ?? false;
+    }
+
+    private async Task SaveAsync()
+    {
+        int? minutes = null;
+        var saved = await TryAsync(async actor =>
+        {
+            if (!string.IsNullOrWhiteSpace(duration))
+            {
+                // Either times or a duration: with both, one of them would silently be ignored.
+                if (start is not null || end is not null)
+                {
+                    throw new WorkException("times_and_duration");
+                }
+                minutes = Duration.TryParse(duration, out var parsed) ? parsed : throw new WorkException("duration");
+            }
+            var form = new EntryForm
+            {
+                Date = DateOnly.ParseExact(date, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+                Start = start,
+                End = end,
+                StartOccurrence = askStart ? startOccurrence : null,
+                EndOccurrence = askEnd ? endOccurrence : null,
+                Minutes = minutes,
+                ProjectId = projectId == 0 ? null : projectId,
+                Description = description,
+                IsBillable = billable && projectId != 0,
+            };
+            if (editing is null)
+            {
+                await Entries.CreateAsync(actor, form);
+            }
+            else
+            {
+                await Entries.UpdateAsync(actor, editing.Id, editing.Version, form);
+            }
+            await LoadAsync(actor);
+        });
+        if (saved)
+        {
+            Clear();
+        }
+        else
+        {
+            askStart |= Refusal == "start_ambiguous";
+            askEnd |= Refusal == "end_ambiguous";
+        }
+    }
+
+    private Task StartAsync() => TryAsync(async actor =>
+    {
+        var project = projects.Find(p => p.Id == timerProject);
+        await Entries.StartTimerAsync(actor, project?.Id, timerText, project?.BillableByDefault ?? false);
+        (timerProject, timerText) = (0, null);
+        await LoadAsync(actor);
+    });
+
+    private Task StopAsync() => TryAsync(async actor =>
+    {
+        await Entries.StopTimerAsync(actor);
+        await LoadAsync(actor);
+    });
+
+    private Task DeleteAsync(TimeEntry entry) => TryAsync(async actor =>
+    {
+        await Entries.DeleteAsync(actor, entry.Id, entry.Version);
+        await LoadAsync(actor);
+        Clear();
+    });
+
+    private Task StepAsync(Func<Actor, Task> step) => TryAsync(async actor =>
+    {
+        await step(actor);
+        note = null;
+        await LoadAsync(actor);
+        Clear();
+    });
+
+    private DateTime Local(DateTime utc) => clock!.ToLocal(utc);
+
+    private string Href(IsoWeek week) => UserId is { } user ? $"/people/{user}/{week}" : $"/week/{week}";
+
+    private string Report(string format) => $"/reports/{view!.Person.Id}/{view.Week}.{format}";
+
+    private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string ProjectName(Project project) => project.Customer is null ? project.Name : $"{project.Customer.Name}: {project.Name}";
+}

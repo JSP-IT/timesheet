@@ -1,0 +1,22 @@
+@page "/error"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@using System.Diagnostics
+
+<PageTitle>@T["error.general.title"] – @T["app.name"]</PageTitle>
+<div class="error-page stack">
+    <h1>@T["error.general.title"]</h1>
+    <p class="muted">@T["error.general.text"]</p>
+    @if (RequestId is not null)
+    {
+        <p class="small muted">@T["error.request_id"] <code>@RequestId</code></p>
+    }
+    <p><a class="btn btn-primary" href="/">@T["nav.home"]</a></p>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    private string? RequestId => Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}
