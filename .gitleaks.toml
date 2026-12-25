@@ -1,0 +1,4 @@
+# Secret scanning configuration (gitleaks), used by .github/workflows/security.yml. The default rules, without
+# exceptions: tests make their keys and tokens when they run.
+[extend]
+useDefault = true
