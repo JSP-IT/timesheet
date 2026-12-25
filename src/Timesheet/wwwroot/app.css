@@ -402,3 +402,5 @@ fieldset:disabled:not(.ready) { opacity: 0.75; }
     .entries .e-actions { flex: 1 1 100%; order: 2; }
     .entries td:empty { display: none; }
 }
+
+.isolated-badge { border: 1px solid currentColor; border-radius: 999px; padding: 0.1rem 0.6rem; font-size: 0.8125rem; font-weight: 600; color: #fff; white-space: nowrap; }

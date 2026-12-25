@@ -12,6 +12,7 @@ using Timesheet.Auth;
 using Timesheet.Components;
 using Timesheet.Data;
 using Timesheet.Localization;
+using Timesheet.Suite;
 using Timesheet.Work;
 
 // The container health check runs the application binary with this argument (the image has no shell or curl).
@@ -24,12 +25,19 @@ var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 var secureCookies = config.GetValue("Security:SecureCookies", false);
 var trustedNetworks = TrustedNetworks.Read(config);
+var suite = SuiteSettings.Load(config);
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 builder.Services.AddTimesheetDatabase(config);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddWorkServices();
 builder.Services.AddSingleton<AccountService>();
+builder.Services.AddSingleton(suite);
+builder.Services.AddSingleton<SuiteTokenStore>();
+builder.Services.AddSingleton<SuiteBarClient>();
+builder.Services.AddSingleton<SuiteReader>();
+builder.Services.ConfigureHttpClientDefaults(client => client.AddHttpMessageHandler(() => new OutboundGate(suite)));
+builder.Services.AddHttpClient(SuiteBarClient.HttpClientName, client => client.Timeout = SuiteBarClient.Timeout);
 builder.Services.AddSingleton<Text>();
 
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("jsp-timesheet");
@@ -38,11 +46,13 @@ if (config["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
     dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 }
 
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
 {
     options.Cookie.Name = "ts.auth";
     options.Cookie.HttpOnly = true;
-    options.Cookie.SameSite = SameSiteMode.Strict;
+    // With single sign-on the browser comes back from the provider in a cross-site navigation, which does not carry
+    // SameSite=Strict cookies. Lax still keeps the cookie out of cross-site posts.
+    options.Cookie.SameSite = suite.Enabled ? SameSiteMode.Lax : SameSiteMode.Strict;
     options.Cookie.SecurePolicy = secureCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
     options.ExpireTimeSpan = TimeSpan.FromMinutes(config.GetValue("Security:SessionMinutes", 480));
     options.SlidingExpiration = true;
@@ -53,6 +63,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         var accounts = context.HttpContext.RequestServices.GetRequiredService<AccountService>();
         if (context.Principal is null || await accounts.ValidateAsync(context.Principal, context.HttpContext.RequestAborted) is null)
         {
+            context.HttpContext.RequestServices.GetRequiredService<SuiteTokenStore>().Remove(context.Principal);
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
         }
@@ -63,6 +74,10 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         return Task.CompletedTask;
     };
 });
+if (suite.Enabled)
+{
+    authentication.AddSingleSignOn(suite, secureCookies);
+}
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddScoped<AuthenticationStateProvider, RevalidatingAuthStateProvider>();
@@ -97,6 +112,10 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 var app = builder.Build();
+if (suite.Isolated)
+{
+    StartupLog.Isolated(app.Logger, suite.Ignored.Count > 0 ? string.Join(", ", suite.Ignored) : "none");
+}
 await using (var db = await app.Services.GetRequiredService<IDbContextFactory<TimesheetDbContext>>().CreateDbContextAsync())
 {
     await db.Database.MigrateAsync();
@@ -130,6 +149,7 @@ app.Use((context, next) =>
     }
     return next(context);
 });
+app.UseLocalLoginGuard(suite);
 app.UseAuthentication();
 
 // After authentication, so that the signed-in person's own language is known.
@@ -153,6 +173,12 @@ app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 
 await app.RunAsync();
 return 0;
+
+internal static partial class StartupLog
+{
+    [LoggerMessage(Level = LogLevel.Information, Message = "Isolated mode: no outbound connections. Ignored settings: {Names}")]
+    public static partial void Isolated(ILogger logger, string names);
+}
 
 /// <summary>Makes the Program class visible to the tests.</summary>
 public partial class Program;

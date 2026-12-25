@@ -3,9 +3,11 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Timesheet.Auth;
 using Timesheet.Core;
 using Timesheet.Data;
 using Timesheet.Domain;
+using Timesheet.Suite;
 using Timesheet.Work;
 
 namespace Timesheet.Tests;
@@ -50,6 +52,8 @@ public sealed class TestApp : IAsyncDisposable
     public ClockService Clocks => provider.GetRequiredService<ClockService>();
 
     public PersonalDataService PersonalData => provider.GetRequiredService<PersonalDataService>();
+
+    public AccountService Accounts => provider.GetRequiredService<AccountService>();
 
     public AdminService Admin => provider.GetRequiredService<AdminService>();
 
@@ -189,6 +193,8 @@ public sealed class TestApp : IAsyncDisposable
         services.AddTimesheetDatabase(new ConfigurationBuilder().AddInMemoryCollection(Settings(database)).Build());
         services.AddSingleton(new ManualTime(StartTime));
         services.AddSingleton<TimeProvider>(sp => sp.GetRequiredService<ManualTime>());
+        services.AddSingleton(new SuiteSettings());
+        services.AddSingleton<AccountService>();
         services.AddWorkServices();
         return services.BuildServiceProvider();
     }

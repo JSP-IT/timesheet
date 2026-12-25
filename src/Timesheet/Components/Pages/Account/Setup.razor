@@ -6,6 +6,7 @@
 @using Microsoft.AspNetCore.Authentication.Cookies
 @inject AccountService Accounts
 @inject NavigationManager Navigation
+@inject SuiteSettings Suite
 
 <PageTitle>@T["setup.title"] – @T["app.name"]</PageTitle>
 
@@ -65,7 +66,7 @@
     protected override async Task OnInitializedAsync()
     {
         Input ??= new();
-        if (await Accounts.AnyUsersAsync())
+        if (!await Accounts.NeedsSetupAsync(Suite.Isolated))
         {
             Navigation.NavigateTo("/login");
         }
@@ -84,7 +85,7 @@
             message = T["user.password_hint", AccountService.MinPasswordLength];
             return;
         }
-        var user = await Accounts.CreateFirstAdminAsync(Input.Name, Input.Email, Input.Password, Text.CurrentLanguage);
+        var user = await Accounts.CreateFirstAdminAsync(Input.Name, Input.Email, Input.Password, Text.CurrentLanguage, Suite.Isolated);
         if (user is null)
         {
             Navigation.NavigateTo("/login");

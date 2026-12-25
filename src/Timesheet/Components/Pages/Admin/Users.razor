@@ -1,54 +1,73 @@
 @page "/admin/users"
 @inherits WorkPage
 @inject AdminService Admin
+@inject SuiteSettings Suite
 
 <PageTitle>@T["nav.users"] – @T["app.name"]</PageTitle>
 <div class="page-head"><h1>@T["nav.users"]</h1></div>
 
 <Ready>
 <div class="stack">
-    <form class="card card-body stack" @onsubmit="SaveAsync">
-        <h2>@(id is null ? T["admin.add"] : T["app.edit"])</h2>
-        @if (Message is not null)
-        {
-            <div class="alert alert-error" role="alert">@Message</div>
-        }
-        <div class="time-fields">
-            <div class="field"><label for="u-name">@T["user.name"]</label><input id="u-name" class="input" required maxlength="100" @bind="form.Name" /></div>
-            <div class="field"><label for="u-email">@T["user.email"]</label><input id="u-email" type="email" class="input" required maxlength="255" autocomplete="off" @bind="form.Email" /></div>
-            <div class="field">
-                <label for="u-role">@T["user.role"]</label>
-                <select id="u-role" class="input" @bind="form.Role">
-                    @foreach (var role in Enum.GetValues<UserRole>())
-                    {
-                        <option value="@role">@T["role." + role.ToString().ToLowerInvariant()]</option>
-                    }
-                </select>
-            </div>
-            <div class="field">
-                <label for="u-language">@T["nav.language"]</label>
-                <select id="u-language" class="input" @bind="form.Locale">
-                    @foreach (var language in Text.Languages)
-                    {
-                        <option value="@language">@T["language." + language]</option>
-                    }
-                </select>
-            </div>
-            <div class="field">
-                <label for="u-password">@(id is null ? T["user.password"] : T["user.new_password"])</label>
-                <input id="u-password" type="password" class="input" autocomplete="new-password" required="@(id is null)" @bind="form.Password" />
-                <span class="hint">@T["user.password_hint", AccountService.MinPasswordLength]</span>
-            </div>
-        </div>
-        <label class="check"><input type="checkbox" @bind="form.IsActive" /> <span>@T["admin.active"]</span></label>
-        <div class="form-actions">
-            <button type="submit" class="btn btn-primary">@T["app.save"]</button>
-            @if (id is not null)
+    @if (!Suite.LocalLogin)
+    {
+        <div class="alert alert-info" role="note">@T["sso.users_managed"]</div>
+    }
+    @if (Suite.LocalLogin || id is not null)
+    {
+        <form class="card card-body stack" @onsubmit="SaveAsync">
+            <h2>@(id is null ? T["admin.add"] : T["app.edit"])</h2>
+            @if (Message is not null)
             {
-                <button type="button" class="btn btn-ghost" @onclick="Clear">@T["app.cancel"]</button>
+                <div class="alert alert-error" role="alert">@Message</div>
             }
-        </div>
-    </form>
+            <div class="time-fields">
+                <div class="field"><label for="u-name">@T["user.name"]</label><input id="u-name" class="input" required maxlength="100" @bind="form.Name" /></div>
+                <div class="field"><label for="u-email">@T["user.email"]</label><input id="u-email" type="email" class="input" required maxlength="255" autocomplete="off" @bind="form.Email" /></div>
+                <div class="field">
+                    <label for="u-role">@T["user.role"]</label>
+                    <select id="u-role" class="input" @bind="form.Role">
+                        @foreach (var role in Enum.GetValues<UserRole>())
+                        {
+                            <option value="@role">@T["role." + role.ToString().ToLowerInvariant()]</option>
+                        }
+                    </select>
+                    @if (Suite.Enabled)
+                    {
+                        <span class="hint">@T["sso.role_managed"]</span>
+                    }
+                </div>
+                <div class="field">
+                    <label for="u-language">@T["nav.language"]</label>
+                    <select id="u-language" class="input" @bind="form.Locale">
+                        @foreach (var language in Text.Languages)
+                        {
+                            <option value="@language">@T["language." + language]</option>
+                        }
+                    </select>
+                </div>
+                @if (Suite.LocalLogin)
+                {
+                    <div class="field">
+                        <label for="u-password">@(id is null ? T["user.password"] : T["user.new_password"])</label>
+                        <input id="u-password" type="password" class="input" autocomplete="new-password" required="@(id is null)" @bind="form.Password" />
+                        <span class="hint">@T["user.password_hint", AccountService.MinPasswordLength]</span>
+                    </div>
+                }
+            </div>
+            <label class="check"><input type="checkbox" @bind="form.IsActive" /> <span>@T["admin.active"]</span></label>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">@T["app.save"]</button>
+                @if (id is not null)
+                {
+                    <button type="button" class="btn btn-ghost" @onclick="Clear">@T["app.cancel"]</button>
+                }
+            </div>
+        </form>
+    }
+    else if (Message is not null)
+    {
+        <div class="alert alert-error" role="alert">@Message</div>
+    }
     <section class="card table-wrap">
         <table class="table">
             <thead><tr><th scope="col">@T["user.name"]</th><th scope="col">@T["user.email"]</th><th scope="col">@T["user.role"]</th><th scope="col">@T["admin.status"]</th><th></th></tr></thead>

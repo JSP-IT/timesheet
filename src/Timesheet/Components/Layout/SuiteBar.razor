@@ -1,0 +1,183 @@
+@implements IAsyncDisposable
+@using Microsoft.AspNetCore.Components.Sections
+@inject SuiteBarClient Client
+@inject IJSRuntime JS
+
+@* The suite bar of JSP-IT Business Suite: the bell next to the link back to the dashboard (through the section
+   outlet in the top bar) and the administrators' messages under the top bar. Loaded from the server after the page has
+   appeared, refreshed every five minutes while the page is visible; without an answer there is nothing. *@
+@if (bar is not null)
+{
+    <SectionContent SectionName="@BellSection">
+        <a class="suite-bell" href="@bar.PanelUrl">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Z" /></svg>
+            <span class="sr-only">@(bar.Unread > 0 ? $"{T["suite.bar_notifications"]}, {bar.UnreadText}" : T["suite.bar_notifications"])</span>
+            @if (bar.Unread > 0)
+            {
+                <span class="suite-bell-badge" aria-hidden="true">@bar.Badge</span>
+            }
+        </a>
+    </SectionContent>
+    @if (bar.Messages.Count > 0)
+    {
+        <section class="suite-messages" aria-label="@T["suite.bar_messages"]">
+            @foreach (var message in bar.Messages)
+            {
+                var warning = message.Severity == "warning";
+                <div @key="message.Id" class="alert suite-message @(warning ? "alert-warn" : "alert-info")">
+                    <p>
+                        <strong>@(warning ? T["suite.bar_warning"] : T["suite.bar_notice"]):</strong>
+                        @message.Text
+                        @if (message.Link is not null)
+                        {
+                            <a href="@message.Link">@T["suite.bar_read_more"]</a>
+                        }
+                    </p>
+                    <button type="button" class="btn btn-secondary btn-sm" @onclick="() => DismissAsync(message.Id)">@T["suite.bar_dismiss"]</button>
+                </div>
+            }
+        </section>
+    }
+}
+@if (Client.Enabled)
+{
+    <div class="sr-only" aria-live="polite">@announcement</div>
+}
+
+@code {
+    /// <summary>The name of the section outlet next to the link back to the dashboard.</summary>
+    public const string BellSection = "suite-bell";
+
+    /// <summary>How often the count is refreshed while the page is open and visible.</summary>
+    public static readonly TimeSpan RefreshInterval = TimeSpan.FromMinutes(5);
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    private readonly CancellationTokenSource stop = new();
+    private readonly HashSet<long> dismissed = [];
+    private CancellationToken stopping;
+    private SuiteBarAnswer? bar;
+    private string announcement = "";
+    private string language = "fi";
+    private IJSObjectReference? module;
+
+    protected override void OnInitialized()
+    {
+        language = Text.CurrentLanguage;
+        stopping = stop.Token;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !Client.Enabled)
+        {
+            return;
+        }
+        await LoadAsync();
+        _ = RefreshAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            if (stopping.IsCancellationRequested)
+            {
+                return;
+            }
+            var user = (await AuthState).User;
+            if (user.Identity?.IsAuthenticated != true)
+            {
+                return;
+            }
+            var next = await Client.GetAsync(user, language, stopping);
+            if (next is not null && dismissed.Count > 0)
+            {
+                next = next with { Messages = [.. next.Messages.Where(m => !dismissed.Contains(m.Id))] };
+            }
+            // A polite announcement only when the number grows while the page is open.
+            announcement = next is not null && bar is not null && next.Unread > bar.Unread ? next.UnreadText : "";
+            bar = next;
+            StateHasChanged();
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was closed.
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        using var timer = new PeriodicTimer(RefreshInterval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stopping))
+            {
+                var hidden = false;
+                await InvokeAsync(async () => hidden = await HiddenAsync());
+                if (!hidden)
+                {
+                    await InvokeAsync(LoadAsync);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was closed.
+        }
+    }
+
+    private async Task DismissAsync(long id)
+    {
+        dismissed.Add(id);
+        if (bar is not null)
+        {
+            bar = bar with { Messages = [.. bar.Messages.Where(m => m.Id != id)] };
+        }
+        StateHasChanged();
+        await CallAsync("focusMain");
+        try
+        {
+            await Client.DismissAsync((await AuthState).User, id, language, stopping);
+        }
+        catch (OperationCanceledException)
+        {
+            // The page was closed.
+        }
+    }
+
+    /// <summary>Whether the browser tab is hidden; false when it cannot be told.</summary>
+    private Task<bool> HiddenAsync() => CallAsync("hidden");
+
+    private async Task<bool> CallAsync(string function)
+    {
+        try
+        {
+            module ??= await JS.InvokeAsync<IJSObjectReference>("import", stopping, "./" + Assets["Components/Layout/SuiteBar.razor.js"]);
+            return await module.InvokeAsync<bool>(function, stopping);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException or InvalidOperationException
+            or System.Text.Json.JsonException)
+        {
+            return false;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await stop.CancelAsync();
+        stop.Dispose();
+        if (module is not null)
+        {
+            try
+            {
+                await module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit has ended.
+            }
+        }
+    }
+}

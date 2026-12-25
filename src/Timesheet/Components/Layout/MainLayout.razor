@@ -1,5 +1,7 @@
 @inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Sections
 @inject NavigationManager Navigation
+@inject SuiteSettings Suite
 
 <a class="skip-link" href="@SkipHref">@T["nav.skip"]</a>
 <header class="topbar">
@@ -8,6 +10,10 @@
             <img src="favicon.svg" alt="" />
             <span>@T["app.name"]</span>
         </a>
+        @if (Suite.Isolated)
+        {
+            <AuthorizeView Roles="Admin" Context="admin"><span class="isolated-badge">@T["isolated.badge"]</span></AuthorizeView>
+        }
         <AuthorizeView>
             <Authorized>
                 <nav class="nav" aria-label="@T["nav.main"]">
@@ -18,6 +24,11 @@
                     }
                 </nav>
                 <div class="nav-right">
+                    @if (Suite.SuiteUrl.Length > 0)
+                    {
+                        <a class="suite-link" href="@(Suite.SuiteUrl + "/")">@T["sso.suite_link"]</a>
+                        <SectionOutlet SectionName="@SuiteBar.BellSection" />
+                    }
                     <LanguageSwitch />
                     @if (context.User.IsAdmin())
                     {
@@ -70,6 +81,11 @@
         </AuthorizeView>
     </div>
 </header>
+<AuthorizeView>
+    <Authorized>
+        <SuiteBar />
+    </Authorized>
+</AuthorizeView>
 <main id="main" tabindex="-1">
     @Body
 </main>

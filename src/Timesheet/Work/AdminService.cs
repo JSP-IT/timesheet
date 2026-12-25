@@ -4,6 +4,7 @@ using Timesheet.Auth;
 using Timesheet.Core;
 using Timesheet.Data;
 using Timesheet.Domain;
+using Timesheet.Suite;
 
 namespace Timesheet.Work;
 
@@ -49,7 +50,7 @@ public sealed class ProjectForm
 }
 
 /// <summary>Users, teams, projects, customers and settings. Only administrators change them; everyone may pick an open project.</summary>
-public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory, ClockService clocks)
+public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory, ClockService clocks, SuiteSettings suite)
 {
     public async Task<List<Project>> ProjectsAsync(bool openOnly, CancellationToken ct = default)
     {
@@ -77,6 +78,10 @@ public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory
         ArgumentNullException.ThrowIfNull(form);
         return SaveAsync(actor, "user", async db =>
         {
+            if (!suite.LocalLogin && (id is null || !string.IsNullOrEmpty(form.Password)))
+            {
+                throw new WorkException("sso_managed");
+            }
             var name = Required(form.Name, 100);
             var email = AccountService.NormalizeEmail(form.Email);
             if (email.Length > 255 || !System.Net.Mail.MailAddress.TryCreate(email, out var address) || address.Address != email)
