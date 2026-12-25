@@ -395,7 +395,8 @@ public sealed class SuiteDataEndpointTests
         // The in-memory server has no limits, so this needs the real one.
         app.UseKestrel(0);
         app.StartServer();
-        using var client = new HttpClient();
+        // By default the client waits only a second for the server's permission and then sends the body anyway.
+        using var client = new HttpClient(new SocketsHttpHandler { Expect100ContinueTimeout = TimeSpan.FromMinutes(1) });
         using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(app.ClientOptions.BaseAddress, SuiteData.ImportPath));
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", provider.Sign(FakeOidcProvider.Person("sub-admin", "admin@example.com", "admin")));
         request.Headers.ExpectContinue = true;

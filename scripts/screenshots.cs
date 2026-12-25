@@ -4,16 +4,29 @@
 #:property RestorePackagesWithLockFile=false
 #:property ManagePackageVersionsCentrally=false
 
-// Takes the README's screenshots with Google Chrome from a running application with the sample data:
-//   dotnet run scripts/screenshots.cs http://localhost:8080
+// Takes the README's screenshots with Google Chrome, in English (docs/screenshots) or Finnish (docs/screenshots/fi, the
+// same names). Start the application with the sample data in the same language (DEFAULT_LANGUAGE) first:
+//   dotnet run scripts/screenshots.cs http://localhost:8080 en
 using Microsoft.Playwright;
 
-var address = args.Length > 0 ? args[0] : "http://localhost:8080";
-var folder = Path.Combine(Directory.GetCurrentDirectory(), "docs", "screenshots");
+if (args is not [var address, "en" or "fi"])
+{
+    Console.Error.WriteLine("Usage: dotnet run scripts/screenshots.cs <address> en|fi");
+    return 1;
+}
+var language = args[1];
+var folder = Path.Combine(Directory.GetCurrentDirectory(), "docs", "screenshots", language == "fi" ? "fi" : "");
 using var playwright = await Playwright.CreateAsync();
-await using var browser = await playwright.Chromium.LaunchAsync(new() { Channel = "chrome" });
+// Chrome takes the format of its time fields from the environment.
+await using var browser = await playwright.Chromium.LaunchAsync(new()
+{
+    Channel = "chrome",
+    Env = new Dictionary<string, string>(Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
+        .Select(e => KeyValuePair.Create((string)e.Key, (string)e.Value!)).Where(e => e.Key != "LANGUAGE"))
+    { ["LANGUAGE"] = language == "fi" ? "fi" : "en_GB" },
+});
 
-async Task<IPage> SignInAsync(string user, string language, ColorScheme theme = ColorScheme.Light, int width = 1280)
+async Task<IPage> SignInAsync(string user, ColorScheme theme = ColorScheme.Light, int width = 1280)
 {
     var context = await browser.NewContextAsync(new() { BaseURL = address, ColorScheme = theme, Locale = language == "fi" ? "fi-FI" : "en-GB", ViewportSize = new() { Width = width, Height = 800 } });
     var page = await context.NewPageAsync();
@@ -22,31 +35,26 @@ async Task<IPage> SignInAsync(string user, string language, ColorScheme theme = 
     await page.FillAsync("#password", "sample-password");
     await page.ClickAsync("button.btn-block");
     await page.WaitForSelectorAsync("fieldset.ready:enabled");
-    var other = page.Locator($"form[action='/language'] button[value='{language}']").First;
     if (await page.EvaluateAsync<string>("document.documentElement.lang") != language)
     {
-        await other.ClickAsync();
-        await page.WaitForFunctionAsync("l => document.documentElement.lang === l", language);
+        throw new InvalidOperationException($"The application is not in the language {language}: set DEFAULT_LANGUAGE.");
     }
     return page;
 }
 
-async Task ShootAsync(IPage page, string url, string name)
+async Task ShootAsync(IPage page, string url, string name, bool fullPage = true)
 {
     await page.GotoAsync(url);
     await page.WaitForLoadStateAsync(LoadState.NetworkIdle);
-    await page.ScreenshotAsync(new() { Path = Path.Combine(folder, name + ".png"), FullPage = true });
+    await page.ScreenshotAsync(new() { Path = Path.Combine(folder, name + ".png"), FullPage = fullPage });
     Console.WriteLine(name);
 }
 
-foreach (var language in new[] { "en", "fi" })
-{
-    var suffix = language == "fi" ? "-fi" : "";
-    await ShootAsync(await SignInAsync("employee", language), "/", "week" + suffix);
-    var lead = await SignInAsync("supervisor", language);
-    await ShootAsync(lead, "/approvals", "approvals" + suffix);
-    await ShootAsync(lead, (await lead.Locator("table a").First.GetAttributeAsync("href"))!, "approve" + suffix);
-}
-await ShootAsync(await SignInAsync("employee", "en", ColorScheme.Dark), "/", "week-dark");
-await ShootAsync(await SignInAsync("employee", "en", width: 390), "/", "week-phone");
-await ShootAsync(await SignInAsync("admin", "en"), "/admin/audit", "audit");
+await ShootAsync(await SignInAsync("employee"), "/", "week");
+var lead = await SignInAsync("supervisor");
+await ShootAsync(lead, "/approvals", "approvals");
+await ShootAsync(lead, (await lead.Locator("table a").First.GetAttributeAsync("href"))!, "approve");
+await ShootAsync(await SignInAsync("employee", ColorScheme.Dark), "/", "week-dark");
+await ShootAsync(await SignInAsync("employee", width: 390), "/", "week-phone");
+await ShootAsync(await SignInAsync("admin"), "/admin/audit", "audit", fullPage: false);
+return 0;

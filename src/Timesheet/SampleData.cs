@@ -7,42 +7,43 @@ using Timesheet.Work;
 
 namespace Timesheet;
 
-/// <summary>A small fictitious company for trying the application out. Added only to a database without users.</summary>
+/// <summary>A small fictitious company for trying the application out, in Finnish or English. Added only to a database without users.</summary>
 public static partial class SampleData
 {
     /// <summary>The password of every sample user. Documented in the README, so never use the sample data for real work.</summary>
     public const string Password = "sample-password";
 
-    public static async Task AddAsync(IServiceProvider services)
+    public static async Task AddAsync(IServiceProvider services, string language)
     {
         ArgumentNullException.ThrowIfNull(services);
+        string In(string finnish, string english) => language == "en" ? english : finnish;
         await using var db = await services.GetRequiredService<IDbContextFactory<TimesheetDbContext>>().CreateDbContextAsync();
         if (await db.Users.AnyAsync())
         {
             return;
         }
         var settings = await db.Settings.SingleAsync();
-        settings.OrganizationName = "Esimerkki Oy";
+        settings.OrganizationName = In("Esimerkki Oy", "Example Ltd");
         User NewUser(string name, string email, UserRole role)
         {
-            var user = new User { Name = name, Email = email, Role = role };
+            var user = new User { Name = name, Email = email, Role = role, Locale = language };
             AccountService.SetPassword(user, Password);
             db.Users.Add(user);
             return user;
         }
-        NewUser("Aino Ylläpitäjä", "admin@example.com", UserRole.Admin);
-        var lead = NewUser("Sami Esihenkilö", "supervisor@example.com", UserRole.Supervisor);
-        var first = NewUser("Emma Esimerkki", "employee@example.com", UserRole.Employee);
-        var second = NewUser("Otto Malli", "otto@example.com", UserRole.Employee);
+        NewUser(In("Aino Ylläpitäjä", "Aino Admin"), "admin@example.com", UserRole.Admin);
+        var lead = NewUser(In("Sami Esihenkilö", "Sami Supervisor"), "supervisor@example.com", UserRole.Supervisor);
+        var first = NewUser(In("Emma Esimerkki", "Emma Example"), "employee@example.com", UserRole.Employee);
+        var second = NewUser(In("Otto Malli", "Otto Sample"), "otto@example.com", UserRole.Employee);
         db.Teams.Add(new Team
         {
-            Name = "Asiakasprojektit",
+            Name = In("Asiakasprojektit", "Customer projects"),
             Members = [new() { User = lead, IsLead = true }, new() { User = first }, new() { User = second }],
         });
-        var acme = new Customer { Name = "Malliasiakas Oy" };
-        var site = new Project { Name = "Verkkosivut", Code = "WEB", Customer = acme, BillableByDefault = true };
-        var support = new Project { Name = "Tukipalvelu", Code = "TUKI", Customer = acme, BillableByDefault = true };
-        var office = new Project { Name = "Sisäinen työ", Code = "INT" };
+        var acme = new Customer { Name = In("Malliasiakas Oy", "Sample Customer Ltd") };
+        var site = new Project { Name = In("Verkkosivut", "Website"), Code = "WEB", Customer = acme, BillableByDefault = true };
+        var support = new Project { Name = In("Tukipalvelu", "Support"), Code = In("TUKI", "SUP"), Customer = acme, BillableByDefault = true };
+        var office = new Project { Name = In("Sisäinen työ", "Internal work"), Code = "INT" };
         db.Projects.AddRange(site, support, office);
         await db.SaveChangesAsync();
 
@@ -59,9 +60,9 @@ public static partial class SampleData
             {
                 foreach (var day in week.Days.Take(5).Where(d => d < today))
                 {
-                    await entries.CreateAsync(actor, new() { Date = day, Start = new(8, 0), End = new(11, 30), ProjectId = site.Id, Description = "Suunnittelu ja toteutus", IsBillable = true });
-                    await entries.CreateAsync(actor, new() { Date = day, Start = new(12, 0), End = new(15, 0), ProjectId = support.Id, Description = "Asiakkaan tukipyynnöt", IsBillable = true });
-                    await entries.CreateAsync(actor, new() { Date = day, Minutes = 60, ProjectId = office.Id, Description = "Palaverit" });
+                    await entries.CreateAsync(actor, new() { Date = day, Start = new(8, 0), End = new(11, 30), ProjectId = site.Id, Description = In("Suunnittelu ja toteutus", "Design and development"), IsBillable = true });
+                    await entries.CreateAsync(actor, new() { Date = day, Start = new(12, 0), End = new(15, 0), ProjectId = support.Id, Description = In("Asiakkaan tukipyynnöt", "Support requests"), IsBillable = true });
+                    await entries.CreateAsync(actor, new() { Date = day, Minutes = 60, ProjectId = office.Id, Description = In("Palaverit", "Meetings") });
                 }
                 if (week != thisWeek)
                 {

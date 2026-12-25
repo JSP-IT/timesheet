@@ -130,21 +130,25 @@ public sealed class AdminTests
         Assert.Equal(("personal_data.exported", (int?)eero.UserId), (await app.Admin.AuditAsync(admin, null, 1)).Select(a => (a.Action, a.SubjectId)).Single());
     }
 
-    [Fact]
-    public async Task The_sample_company_is_added_once_and_only_to_an_empty_database()
+    [Theory]
+    [InlineData("fi", "Esimerkki Oy")]
+    [InlineData("en", "Example Ltd")]
+    public async Task The_sample_company_is_added_once_and_only_to_an_empty_database(string language, string organization)
     {
         await using var app = await CreateAsync();
-        await SampleData.AddAsync(app.Services);
-        await SampleData.AddAsync(app.Services);
+        await SampleData.AddAsync(app.Services, language);
+        await SampleData.AddAsync(app.Services, language);
         await using (var db = await app.DbAsync())
         {
             Assert.Equal(4, await db.Users.CountAsync());
+            Assert.All(await db.Users.ToListAsync(), user => Assert.Equal(language, user.Locale));
+            Assert.Equal(organization, (await db.Settings.SingleAsync()).OrganizationName);
             Assert.Equal([WeekStatus.Submitted, WeekStatus.Submitted, WeekStatus.Approved, WeekStatus.Approved],
                 (await db.WeekSheets.Where(s => s.Status != WeekStatus.Open).Select(s => s.Status).ToListAsync()).Order());
         }
         await using var used = await CreateAsync();
         await used.PersonAsync("Ada", UserRole.Admin);
-        await SampleData.AddAsync(used.Services);
+        await SampleData.AddAsync(used.Services, language);
         await using var other = await used.DbAsync();
         Assert.Equal(1, await other.Users.CountAsync());
     }

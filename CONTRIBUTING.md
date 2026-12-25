@@ -29,8 +29,15 @@ TS_TEST_POSTGRES="Host=127.0.0.1;Port=55439;Username=postgres;Password=test" dot
 docker rm -f timesheet-pg
 ```
 
-After a change to the pages, run the application with the sample data and take the screenshots again with
-`dotnet run scripts/screenshots.cs http://localhost:8080`.
+After a change to the pages, take the screenshots again in both languages, and look at them:
+
+```bash
+for language in en fi; do
+  SAMPLE_DATA=true DEFAULT_LANGUAGE=$language HTTP_PORT=8081 docker compose -p pictures up -d --build --wait
+  dotnet run scripts/screenshots.cs http://localhost:8081 $language
+  docker compose -p pictures down -v
+done
+```
 
 ## Guidelines
 
