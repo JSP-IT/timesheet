@@ -586,7 +586,7 @@ public sealed partial class SingleSignOnTests(SsoOnlyFixture fixture) : IClassFi
         Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync(new Uri("/account?q=door", UriKind.Relative))).StatusCode);
 
         // Only local paths are passed on.
-        foreach (var unsafeUrl in new[] { "//evil.example", "https://evil.example", "/\\evil.example" })
+        foreach (var unsafeUrl in new[] { "//evil.example", "https://evil.example", "/\\evil.example", "/\t/evil.example" })
         {
             var response = await Client(app).GetAsync(new Uri("/login?ReturnUrl=" + Uri.EscapeDataString(unsafeUrl), UriKind.Relative));
             Assert.Equal("/auth/oidc/login?next=%2F", Location(response));
