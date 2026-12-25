@@ -1,5 +1,14 @@
 # JSP-Timesheet
 
+[![CI](https://github.com/JSP-IT/timesheet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JSP-IT/timesheet/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/JSP-IT/timesheet)](https://github.com/JSP-IT/timesheet/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![.NET 10](https://img.shields.io/badge/.NET-10-512bd4)
+![Blazor](https://img.shields.io/badge/Blazor-Server-512bd4)
+![SQLite or PostgreSQL](https://img.shields.io/badge/SQLite%20or%20PostgreSQL-003b57)
+
+> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)** from its version 0.16.0: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. JSP-Timesheet also works on its own, as described below.
+
 *JSP-Tuntikirjaus* in Finnish. A self-hosted application for recording working time: people record their hours or run
 a timer, submit the week, and a supervisor approves it and exports it as CSV or PDF. In Finnish and English, with
 SQLite or PostgreSQL. It works on its own or as
