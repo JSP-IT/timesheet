@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Timesheet.Core/Timesheet.Core.csproj" />
+    <Project Path="src/Timesheet/Timesheet.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Timesheet.Core.Tests/Timesheet.Core.Tests.csproj" />
+    <Project Path="tests/Timesheet.Tests/Timesheet.Tests.csproj" />
+  </Folder>
+</Solution>
