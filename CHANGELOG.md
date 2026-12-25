@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- Supervisors lead the example team of the suite, so that they can try approving weeks.
 - The sample data is in the default language: Finnish or English.
 
 ## [0.1.0] - 2026-12-25

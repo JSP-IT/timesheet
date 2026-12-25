@@ -101,6 +101,9 @@ public sealed class DemoDataTests : IAsyncLifetime
             count = await DemoData.CountAsync(db, default);
             var ada = Actor.For(await db.Users.SingleAsync(u => u.Name == "Ada"));
             Assert.Equal(2, (await app.Weeks.PendingAsync(ada)).Count(w => w.Name.EndsWith("Malli", StringComparison.Ordinal)));
+            // A real supervisor has them to approve too.
+            var sanna = Actor.For(await db.Users.SingleAsync(u => u.Name == "Sanna"));
+            Assert.Equal(2, (await app.Weeks.PendingAsync(sanna)).Count(w => w.Name.EndsWith("Malli", StringComparison.Ordinal)));
             // An example person cannot be changed into one who signs in.
             var person = await db.Users.FirstAsync(u => u.IsDemo);
             Assert.EndsWith("@demo.invalid", person.Email, StringComparison.Ordinal);

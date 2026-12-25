@@ -84,6 +84,9 @@ later `time`.
 in the language of the request, and replaces an earlier set. `DELETE` removes it. Only marked rows are removed. The
 example people cannot sign in, and real people cannot record time on example projects.
 
+Everyone with the role supervisor leads the example team, so that they have weeks to approve. After a new supervisor has
+signed in for the first time, add the example data again.
+
 ## Export and import
 
 `GET /api/suite/export` answers a document of the format `timesheet-suite-export`, version 1:
