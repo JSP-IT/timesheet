@@ -106,5 +106,7 @@ public static class Endpoints
     }
 
     public static bool IsLocal(string? url) =>
-        !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal);
+        !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//", StringComparison.Ordinal) && !url.StartsWith("/\\", StringComparison.Ordinal)
+        // Browsers leave tabs and line breaks out of an address, so "/\t/host" would mean "//host".
+        && !url.Any(char.IsControl);
 }
