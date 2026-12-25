@@ -9,7 +9,8 @@ namespace Timesheet.Suite;
 /// <summary>
 /// The example data that the suite's administrator adds and removes: a team of fictitious people with their projects
 /// and three weeks of time. Every row is marked, and only marked rows are removed. The people have addresses under
-/// demo.invalid, no password and an inactive account, so nobody signs in as them. Nothing is recorded for real people.
+/// demo.invalid, no password and an inactive account, so nobody signs in as them. The real supervisors lead the team too,
+/// so that they have weeks to approve; no time is recorded for real people.
 /// </summary>
 public static class DemoData
 {
@@ -50,11 +51,12 @@ public static class DemoData
         }
         var lead = Person("lead", UserRole.Supervisor);
         User[] people = [Person("first", UserRole.Employee), Person("second", UserRole.Employee)];
+        var supervisors = await db.Users.Where(u => u.Role == UserRole.Supervisor && u.IsActive && !u.IsDemo).ToListAsync(ct);
         db.Teams.Add(new Team
         {
             Name = await FreeAsync(Example("team"), n => db.Teams.AnyAsync(t => t.Name == n, ct)),
             IsDemo = true,
-            Members = [new() { User = lead, IsLead = true }, .. people.Select(p => new TeamMember { User = p })],
+            Members = [.. supervisors.Append(lead).Select(s => new TeamMember { User = s, IsLead = true }), .. people.Select(p => new TeamMember { User = p })],
         });
         var customer = new Customer { Name = await FreeAsync(Example("customer"), n => db.Customers.AnyAsync(c => c.Name == n, ct)), IsDemo = true };
         var project = new Project { Name = Example("project"), Customer = customer, BillableByDefault = true, IsDemo = true };
