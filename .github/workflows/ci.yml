@@ -49,9 +49,10 @@ jobs:
           if grep -q "has the following vulnerable packages" vulnerable.txt; then exit 1; fi
       - name: Dependency licences
         run: dotnet run scripts/check-licenses.cs
-      - name: The changelog has the version
+      - name: Changelog and release notes exist for the version
         run: |
           version=$(cat VERSION)
+          test -f ".github/release-notes-v$version.md" || { echo "::error::.github/release-notes-v$version.md is missing"; exit 1; }
           grep -q "## \[$version\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no entry for $version"; exit 1; }
 
   test:

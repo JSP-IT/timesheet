@@ -1,6 +1,14 @@
 # Changelog
 
-## [0.1.0] - Unreleased
+All notable changes to this project are documented in this file. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-25
+
+First release.
 
 ### Added
 
@@ -14,3 +22,6 @@
   customers from another app of the suite.
 - Isolated mode without outbound connections.
 - Finnish and English, SQLite and PostgreSQL, a Docker image and sample data.
+
+[Unreleased]: https://github.com/JSP-IT/timesheet/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/JSP-IT/timesheet/releases/tag/v0.1.0

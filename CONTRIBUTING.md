@@ -44,6 +44,12 @@ After a change to the pages, run the application with the sample data and take t
 - Do not log names, descriptions or email addresses, and do not add external services, fonts or analytics.
 - Use only permissively licensed packages. `scripts/check-licenses.cs` runs in CI. **PDFsharp stays at 6.2.4:** later
   versions are AGPL.
-- Update [CHANGELOG.md](CHANGELOG.md).
+- Update [CHANGELOG.md](CHANGELOG.md) under *Unreleased*.
+
+## Releases
+
+Maintainers update `VERSION`, move the *Unreleased* changelog entries under the new version, add
+`.github/release-notes-vX.Y.Z.md`, and push a `vX.Y.Z` tag after the changes are merged. The release workflow tests,
+builds the packages for each platform, and publishes the GitHub release and the container image.
 
 Contributions are licensed under the [MIT License](LICENSE).

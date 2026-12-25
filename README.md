@@ -9,8 +9,6 @@ By JSP-IT Solutions.
 
 ![A person's week with the timer, the entry form and the entries of each day](docs/screenshots/week.png)
 
-> **Status: v0.1.0, not released yet.**
-
 ## Contents
 
 - [Features](#features)
@@ -80,6 +78,30 @@ With PostgreSQL instead of SQLite:
 ```bash
 POSTGRES_PASSWORD=change-me docker compose -f compose.yaml -f compose.postgres.yaml up -d
 ```
+
+### Ready-made image
+
+Each [release](https://github.com/JSP-IT/timesheet/releases) has an image for `linux/amd64` and `linux/arm64`:
+`ghcr.io/jsp-it/timesheet:<version>`, for example `0.1.0`, or `0.1` for the latest 0.1 release. To use it with the
+Compose files instead of building one:
+
+```bash
+docker pull ghcr.io/jsp-it/timesheet:0.1
+docker tag ghcr.io/jsp-it/timesheet:0.1 timesheet:local
+docker compose up -d --no-build
+```
+
+### Without Docker
+
+Each release also has packages for Linux (x64 and Arm64), Windows (x64) and macOS (Apple silicon) that include the .NET
+runtime. Check the download against `SHA256SUMS`, unpack it and run in its folder:
+
+```bash
+./Timesheet --urls http://127.0.0.1:8080       # Windows: Timesheet.exe --urls http://127.0.0.1:8080
+```
+
+The database `timesheet.db` is created in the folder you start it from. Set `DataProtection__KeysPath` to a folder of its
+own, so that people stay signed in over a restart.
 
 ### Sample data
 
