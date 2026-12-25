@@ -1,0 +1,21 @@
+# JSP-Timesheet with SQLite. Start with: docker compose up -d   (then open http://localhost:8080; set HTTP_PORT
+# to use another port). Only this computer can open it, until HTTP_ADDRESS=0.0.0.0 opens it to the network.
+# For PostgreSQL, add the second file:
+#   POSTGRES_PASSWORD=change-me docker compose -f compose.yaml -f compose.postgres.yaml up -d
+services:
+  app:
+    build: .
+    image: timesheet:local
+    ports:
+      - "${HTTP_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
+    environment:
+      App__DefaultLanguage: ${DEFAULT_LANGUAGE:-fi}
+      Seed__SampleData: ${SAMPLE_DATA:-false}
+      Security__SecureCookies: ${SECURE_COOKIES:-false}
+      Security__TrustedProxies: ${TRUSTED_PROXIES:-}
+    volumes:
+      - data:/data
+    restart: unless-stopped
+
+volumes:
+  data:
