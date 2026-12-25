@@ -1,0 +1,38 @@
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      entity-framework:
+        patterns: ["Microsoft.EntityFrameworkCore*", "Npgsql*", "dotnet-ef"]
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Moving to a new .NET major (EF Core, ASP.NET Core) is a deliberate upgrade together with the SDK.
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet-ef"
+        update-types: ["version-update:semver-major"]
+      # 6.2.4 is the last MIT-licensed release; 6.5.0 and later are AGPL-3.0-only (see Directory.Packages.props).
+      - dependency-name: "PDFsharp*"
+        versions: [">= 6.5.0"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # The images must match the target framework (.NET 10) and global.json: a new .NET major is a deliberate
+      # upgrade together with the SDK and the packages.
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
+      # The SDK image moves by hand together with global.json and the lock files (see CONTRIBUTING.md).
+      - dependency-name: "dotnet/sdk"

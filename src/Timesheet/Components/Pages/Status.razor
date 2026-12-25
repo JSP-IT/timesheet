@@ -1,0 +1,27 @@
+@page "/status/{Code:int}"
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+
+<PageTitle>@Title – @T["app.name"]</PageTitle>
+<div class="error-page stack">
+    <h1>@Title</h1>
+    <p class="muted">@Description</p>
+    <p><a class="btn btn-primary" href="/">@T["nav.home"]</a></p>
+</div>
+
+@code {
+    [Parameter]
+    public int Code { get; set; }
+
+    private string Key => Code switch
+    {
+        403 => "forbidden",
+        404 => "not_found",
+        429 => "too_many",
+        _ => "general",
+    };
+
+    private string Title => T[$"error.{Key}.title"];
+
+    private string Description => T[$"error.{Key}.text"];
+}

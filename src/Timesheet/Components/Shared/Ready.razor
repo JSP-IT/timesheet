@@ -1,0 +1,8 @@
+@* The page is shown before it is connected to the server. Until then its fields and buttons are disabled, so that
+   nothing a person types or presses is lost. *@
+<fieldset class="ready" role="presentation" disabled="@(!RendererInfo.IsInteractive)">@ChildContent</fieldset>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

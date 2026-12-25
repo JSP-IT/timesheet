@@ -1,0 +1,158 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Localization;
+using Microsoft.EntityFrameworkCore;
+using Timesheet;
+using Timesheet.Auth;
+using Timesheet.Components;
+using Timesheet.Data;
+using Timesheet.Localization;
+using Timesheet.Work;
+
+// The container health check runs the application binary with this argument (the image has no shell or curl).
+if (args is ["--health-check", ..])
+{
+    return await HealthCheck.RunAsync(args.Length > 1 ? args[1] : "http://127.0.0.1:8080/health");
+}
+
+var builder = WebApplication.CreateBuilder(args);
+var config = builder.Configuration;
+var secureCookies = config.GetValue("Security:SecureCookies", false);
+var trustedNetworks = TrustedNetworks.Read(config);
+
+builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddTimesheetDatabase(config);
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddWorkServices();
+builder.Services.AddSingleton<AccountService>();
+builder.Services.AddSingleton<Text>();
+
+var dataProtection = builder.Services.AddDataProtection().SetApplicationName("jsp-timesheet");
+if (config["DataProtection:KeysPath"] is { Length: > 0 } keysPath)
+{
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+}
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+{
+    options.Cookie.Name = "ts.auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = secureCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(config.GetValue("Security:SessionMinutes", 480));
+    options.SlidingExpiration = true;
+    options.LoginPath = "/login";
+    options.LogoutPath = "/logout";
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        var accounts = context.HttpContext.RequestServices.GetRequiredService<AccountService>();
+        if (context.Principal is null || await accounts.ValidateAsync(context.Principal, context.HttpContext.RequestAborted) is null)
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        }
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return Task.CompletedTask;
+    };
+});
+builder.Services.AddAuthorization();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddScoped<AuthenticationStateProvider, RevalidatingAuthStateProvider>();
+
+var signInLimit = config.GetValue("Security:SignInAttemptsPerMinute", 10);
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+        HttpMethods.IsPost(context.Request.Method)
+        && (context.Request.Path.StartsWithSegments("/login") || context.Request.Path.StartsWithSegments("/setup"))
+            ? RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = signInLimit, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
+            : RateLimitPartition.GetNoLimiter("none"));
+});
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    foreach (var proxy in (config["Security:TrustedProxies"] ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    {
+        if (System.Net.IPAddress.TryParse(proxy, out var address))
+        {
+            options.KnownProxies.Add(address);
+        }
+    }
+    foreach (var range in trustedNetworks)
+    {
+        options.KnownIPNetworks.Add(range);
+    }
+});
+
+var app = builder.Build();
+await using (var db = await app.Services.GetRequiredService<IDbContextFactory<TimesheetDbContext>>().CreateDbContextAsync())
+{
+    await db.Database.MigrateAsync();
+    if (db.Database.IsSqlite())
+    {
+        // Write-ahead logging lets pages read while an entry is being saved.
+        await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
+    }
+}
+
+if (config.GetValue("Seed:SampleData", false))
+{
+    await SampleData.AddAsync(app.Services);
+}
+
+app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/error", createScopeForErrors: true);
+}
+app.UseMiddleware<SecurityHeaders>();
+// Friendly pages for errors of page loads. Re-executing a form post would run the antiforgery check again and turn
+// "429 Too Many Requests" into "400 Bad Request", so other methods keep the plain status.
+app.UseStatusCodePagesWithReExecute("/status/{0}", createScopeForStatusCodePages: true);
+app.Use((context, next) =>
+{
+    if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method)
+        && context.Features.Get<IStatusCodePagesFeature>() is { } statusCodePages)
+    {
+        statusCodePages.Enabled = false;
+    }
+    return next(context);
+});
+app.UseAuthentication();
+
+// After authentication, so that the signed-in person's own language is known.
+var defaultLanguage = Text.Normalize(config["App:DefaultLanguage"] ?? "fi");
+app.UseRequestLocalization(options =>
+{
+    var cultures = Text.Languages.Select(Text.Culture).ToList();
+    options.DefaultRequestCulture = new RequestCulture(Text.Culture(defaultLanguage));
+    options.SupportedCultures = cultures;
+    options.SupportedUICultures = cultures;
+    options.RequestCultureProviders = [new LanguageProvider()];
+});
+app.UseRateLimiter();
+app.UseAuthorization();
+app.UseAntiforgery();
+
+app.MapStaticAssets();
+app.MapHealthChecks("/health");
+Endpoints.Map(app);
+app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+
+await app.RunAsync();
+return 0;
+
+/// <summary>Makes the Program class visible to the tests.</summary>
+public partial class Program;

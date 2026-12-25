@@ -1,0 +1,86 @@
+@page "/admin/projects"
+@inherits WorkPage
+@inject AdminService Admin
+
+<PageTitle>@T["nav.projects"] – @T["app.name"]</PageTitle>
+<div class="page-head"><h1>@T["nav.projects"]</h1></div>
+
+<Ready>
+<div class="stack">
+    <form class="card card-body stack" @onsubmit="SaveAsync">
+        <h2>@(id is null ? T["admin.add"] : T["app.edit"])</h2>
+        @if (Message is not null)
+        {
+            <div class="alert alert-error" role="alert">@Message</div>
+        }
+        <div class="time-fields">
+            <div class="field"><label for="p-name">@T["user.name"]</label><input id="p-name" class="input" required maxlength="200" @bind="form.Name" /></div>
+            <div class="field"><label for="p-code">@T["report.code"]</label><input id="p-code" class="input" maxlength="30" @bind="form.Code" /></div>
+            <div class="field">
+                <label for="p-customer">@T["entry.customer"]</label>
+                <input id="p-customer" class="input" maxlength="200" list="customers" @bind="form.CustomerName" />
+                <datalist id="customers">
+                    @foreach (var name in projects.Select(p => p.Customer?.Name).OfType<string>().Distinct())
+                    {
+                        <option value="@name"></option>
+                    }
+                </datalist>
+                <span class="hint">@T["admin.customer_hint"]</span>
+            </div>
+        </div>
+        <label class="check"><input id="p-billable" type="checkbox" @bind="form.BillableByDefault" /> <span>@T["admin.billable_default"]</span></label>
+        <label class="check"><input type="checkbox" @bind="form.IsActive" /> <span>@T["admin.active"]</span></label>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">@T["app.save"]</button>
+            @if (id is not null)
+            {
+                <button type="button" class="btn btn-ghost" @onclick="Clear">@T["app.cancel"]</button>
+            }
+        </div>
+    </form>
+    <section class="card table-wrap">
+        <table class="table">
+            <thead><tr><th scope="col">@T["entry.customer"]</th><th scope="col">@T["entry.project"]</th><th scope="col">@T["report.code"]</th><th scope="col">@T["entry.billable"]</th><th scope="col">@T["admin.status"]</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var project in projects)
+                {
+                    <tr>
+                        <td>@(project.Customer?.Name ?? "–")</td>
+                        <td>@project.Name</td>
+                        <td>@project.Code</td>
+                        <td>@T[project.BillableByDefault ? "app.yes" : "app.no"]</td>
+                        <td>@T[project.IsActive ? "admin.active" : "admin.inactive"]</td>
+                        <td class="num"><button type="button" class="btn btn-ghost btn-sm" @onclick="() => Edit(project)">@T["app.edit"]</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+</div>
+</Ready>
+
+@code {
+    private List<Project> projects = [];
+    private ProjectForm form = new();
+    private int? id;
+
+    protected override Task OnInitializedAsync() => TryAsync(async _ => projects = await Admin.ProjectsAsync(openOnly: false));
+
+    private void Clear() => (id, form) = (null, new());
+
+    private void Edit(Project project) => (id, form) = (project.Id, new()
+    {
+        Name = project.Name,
+        Code = project.Code,
+        CustomerName = project.Customer?.Name,
+        BillableByDefault = project.BillableByDefault,
+        IsActive = project.IsActive,
+    });
+
+    private Task SaveAsync() => TryAsync(async actor =>
+    {
+        await Admin.SaveProjectAsync(actor, id, form);
+        projects = await Admin.ProjectsAsync(openOnly: false);
+        Clear();
+    });
+}

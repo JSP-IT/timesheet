@@ -1,3 +1,185 @@
 # JSP-Timesheet
 
-A self-hosted application for recording and approving working time. By JSP-IT Solutions.
+*JSP-Tuntikirjaus* in Finnish. A self-hosted application for recording working time: people record their hours or run
+a timer, submit the week, and a supervisor approves it and exports it as CSV or PDF. In Finnish and English, with
+SQLite or PostgreSQL. No paid services, external APIs or telemetry.
+
+By JSP-IT Solutions.
+
+![A person's week with the timer, the entry form and the entries of each day](docs/screenshots/week.png)
+
+> **Status: v0.1.0, not released yet.** Works on its own with local accounts. Single sign-on (OpenID Connect) and the
+> JSP-IT Business Suite endpoints are planned and not in this version.
+
+## Contents
+
+- [Features](#features)
+- [Quick start](#quick-start)
+- [How a week works](#how-a-week-works)
+- [Roles](#roles)
+- [Time zones and daylight saving](#time-zones-and-daylight-saving)
+- [Reports](#reports)
+- [Configuration](#configuration)
+- [Privacy](#privacy)
+- [Backup and restore](#backup-and-restore)
+- [Development](#development)
+- [Licence](#licence)
+
+## Features
+
+- **Entries** with a start and an end, or only a duration, for a project or without one, billable or not.
+- **Timer** that keeps running on the server when the browser is closed.
+- **Checks:** entries of one person cannot overlap, a day cannot have more hours than it has, and time in the future
+  is refused. The database refuses overlaps too.
+- **Weekly approval:** submit, withdraw, approve, return for correction with a reason, and reopen. A submitted week is
+  locked, and every step is kept with its time, person and hours.
+- **Projects and customers** with a project code and a default for billable work.
+- **Reports** of a week as CSV and PDF.
+- **Audit log** of every change. It cannot be edited.
+- **Data export** of everything stored about a person, for the person and for administrators.
+- Works on phones, and follows the device's light or dark theme.
+
+| | |
+| --- | --- |
+| ![Weeks that wait for approval](docs/screenshots/approvals.png) | ![A submitted week with the buttons to approve or return it](docs/screenshots/approve.png) |
+| **Approvals** | **Approving a week** |
+| ![The same week in the dark theme](docs/screenshots/week-dark.png) | ![The audit log](docs/screenshots/audit.png) |
+| **Dark theme** | **Audit log** (administrators) |
+| ![Oma viikko suomeksi](docs/screenshots/week-fi.png) | <img src="docs/screenshots/week-phone.png" alt="The week on a phone" width="300"> |
+| **Finnish** | **Phone** |
+
+JSP-Timesheet records and approves time. It does not calculate pay, overtime or flexitime balances, and it does not
+check that working hours follow the law or a collective agreement.
+
+## Quick start
+
+With Docker:
+
+```bash
+git clone https://github.com/JSP-IT/timesheet.git
+cd timesheet
+docker compose up -d
+```
+
+Open http://localhost:8080 on the same computer. The first visit asks you to create the administrator's account, so do that right away.
+Then, under **Manage**:
+
+1. **Users:** add the people, and give each approver the role *Supervisor*.
+2. **Teams:** add a team, tick its members, and choose its approvers. Without a team, only an administrator can
+   approve a person's weeks.
+3. **Projects:** add the projects and their customers.
+4. **Settings:** set the organisation's name and time zone.
+
+With PostgreSQL instead of SQLite:
+
+```bash
+POSTGRES_PASSWORD=change-me docker compose -f compose.yaml -f compose.postgres.yaml up -d
+```
+
+### Sample data
+
+In the same folder, this adds a fictitious company to an empty database:
+
+```bash
+SAMPLE_DATA=true docker compose up -d
+```
+
+Sign in as
+`admin@example.com`, `supervisor@example.com` or `employee@example.com` with the password `sample-password`. The
+password is public, so never use the sample data for real work.
+
+## How a week works
+
+| Status | Who can do what |
+| --- | --- |
+| **Open** | The person adds, changes and deletes entries, and submits the week. |
+| **Submitted** | The entries are locked. The person can withdraw the week; an approver can approve or return it. |
+| **Returned** | The person corrects the entries and submits again. The approver's reason is shown. |
+| **Approved** | The entries are locked. An approver can reopen the week with a reason. |
+
+An approver never changes another person's entries: they return the week and the person corrects it. Nobody decides on
+their own week, not even an administrator. Weeks are ISO weeks, from Monday to Sunday.
+
+## Roles
+
+| Role | Can |
+| --- | --- |
+| **Employee** | Record time, submit weeks and export their own data. |
+| **Supervisor** | Also see and decide on the weeks of the teams they are an approver of. |
+| **Administrator** | Also see everyone's weeks, and manage users, teams, projects and settings, and read the audit log. |
+
+Permissions are checked on the server from the current account for every action, so a role that was taken away stops
+working at once, also in a page that is already open.
+
+## Time zones and daylight saving
+
+Times are stored in UTC together with the time zone they were entered in. Each person can have their own zone; the
+others use the organisation's. An entry over midnight belongs to the day it starts on.
+
+- When the clocks go back, an hour occurs twice. The form then asks which one is meant.
+- When the clocks go forward, a time that does not exist is refused.
+- Durations are real elapsed time: 00:00–08:00 is seven or nine hours on those nights.
+
+## Reports
+
+The week page has **CSV** and **PDF** links, also for an approver. The CSV is UTF-8; in Finnish it uses semicolons and
+decimal commas, in English commas and points, as spreadsheets in those languages expect. Start and end times carry
+their UTC offset. Texts that a spreadsheet would run as a formula are made harmless with a leading apostrophe.
+
+## Configuration
+
+`compose.yaml` reads these from the environment or an `.env` file:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `HTTP_PORT` | `8080` | The port on the host. |
+| `HTTP_ADDRESS` | `127.0.0.1` | The address on the host. `0.0.0.0` opens the application to the network without encryption; prefer a reverse proxy. |
+| `DEFAULT_LANGUAGE` | `fi` | `fi` or `en`, before a person has chosen. |
+| `SECURE_COOKIES` | `false` | Set to `true` when the application is served over HTTPS. |
+| `TRUSTED_PROXIES` | empty | IP addresses of reverse proxies whose forwarded headers are trusted, separated by commas. |
+| `SAMPLE_DATA` | `false` | Adds the sample data to an empty database. |
+| `POSTGRES_PASSWORD` | – | Required with `compose.postgres.yaml`. |
+
+Without Docker, the settings are those of [appsettings.json](src/Timesheet/appsettings.json); as environment
+variables, `Security:SessionMinutes` is written `Security__SessionMinutes`.
+
+Serve the application over HTTPS through a reverse proxy when it is used over a network.
+
+## Privacy
+
+The application stores names, email addresses, working times, descriptions and the audit log. It does not store IP
+addresses, and passwords are stored only as hashes.
+
+- A person downloads their own data under **My account**; an administrator can export it for them under **Users**, which
+  the audit log records.
+- Closing an account ends its sessions and keeps the records.
+- **There is no automatic deletion yet.** Decide how long you keep the records, and check what the law requires of
+  working-time records in your country.
+
+## Backup and restore
+
+With SQLite, the volume `data` holds the database and the keys that protect the sign-in cookies:
+
+```bash
+docker compose stop
+docker compose cp app:/data ./backup
+docker compose start
+```
+
+To restore, copy the files back to the stopped container with `docker compose cp ./backup/. app:/data`. With
+PostgreSQL, back the database up with `pg_dump`.
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). The application is ASP.NET Core and Blazor on .NET 10:
+
+- `src/Timesheet.Core`: weeks, durations, time zones and intervals, without other dependencies
+- `src/Timesheet/Work`: the rules and permissions
+- `src/Timesheet/Data`: the database, its migrations and the constraints that also hold outside the application
+- `src/Timesheet/Components`: the pages
+
+Report security problems as described in [SECURITY.md](SECURITY.md).
+
+## Licence
+
+[MIT](LICENSE). The licences of the dependencies are in [docs/dependency-licenses.md](docs/dependency-licenses.md).

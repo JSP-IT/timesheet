@@ -1,0 +1,52 @@
+@page "/admin/audit"
+@inherits WorkPage
+@inject AdminService Admin
+
+<PageTitle>@T["nav.audit"] – @T["app.name"]</PageTitle>
+<div class="page-head"><div><h1>@T["nav.audit"]</h1><p>@T["audit.subtitle"]</p></div></div>
+
+@if (Message is not null)
+{
+    <div class="alert alert-error" role="alert">@Message</div>
+}
+<Ready>
+<section class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th scope="col">@T["audit.time"]</th><th scope="col">@T["report.person"]</th><th scope="col">@T["audit.action"]</th><th scope="col">@T["audit.target"]</th><th scope="col">@T["audit.detail"]</th></tr></thead>
+            <tbody>
+                @foreach (var entry in entries)
+                {
+                    <tr>
+                        <td class="nowrap">@Formats.DateTime(entry.Utc)</td>
+                        <td>@entry.ActorName</td>
+                        <td>@T["action." + entry.Action]</td>
+                        <td class="nowrap">@entry.Target</td>
+                        <td>@entry.Detail</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (more)
+    {
+        <div class="card-body"><button type="button" class="btn btn-secondary" @onclick="LoadAsync">@T["audit.older"]</button></div>
+    }
+</section>
+</Ready>
+
+@code {
+    private const int PageSize = 100;
+
+    private readonly List<AuditEntry> entries = [];
+    private bool more;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task LoadAsync() => TryAsync(async actor =>
+    {
+        var page = await Admin.AuditAsync(actor, entries.Count > 0 ? entries[^1].Id : null, PageSize);
+        entries.AddRange(page);
+        more = page.Count == PageSize;
+    });
+}

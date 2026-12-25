@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="@Text.CurrentLanguage">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <base href="/" />
+    <ResourcePreloader />
+    <link rel="icon" type="image/svg+xml" href="@Assets["favicon.svg"]" />
+    <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["Timesheet.styles.css"]" />
+    <HeadOutlet @rendermode="PageRenderMode" />
+</head>
+
+@* A link pressed while the page is still connecting loads the next page in full. With enhanced navigation the address
+   changed, but the connection that was being opened then showed the earlier page. *@
+<body data-enhance-nav="false">
+    <Routes @rendermode="PageRenderMode" />
+    <ReconnectModal />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    // Sign-in, first-run setup and password change are plain server-rendered forms (they set the sign-in cookie);
+    // every other page is interactive.
+    private IComponentRenderMode? PageRenderMode =>
+        HttpContext.AcceptsInteractiveRouting() ? InteractiveServer : null;
+}

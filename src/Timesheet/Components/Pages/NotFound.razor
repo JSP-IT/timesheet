@@ -1,0 +1,9 @@
+@page "/not-found"
+@attribute [AllowAnonymous]
+
+<PageTitle>@T["error.not_found.title"] – @T["app.name"]</PageTitle>
+<div class="error-page stack">
+    <h1>@T["error.not_found.title"]</h1>
+    <p class="muted">@T["error.not_found.text"]</p>
+    <p><a class="btn btn-primary" href="/">@T["nav.home"]</a></p>
+</div>

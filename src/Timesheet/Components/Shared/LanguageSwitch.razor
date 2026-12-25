@@ -1,0 +1,18 @@
+@inject NavigationManager Navigation
+
+@* A plain form: changing the language reloads the page so that every text and date format follows it. *@
+<form method="post" action="/language" class="lang @(Light ? "lang-light" : "")" aria-label="@T["nav.language"]" data-enhance="false">
+    <AntiforgeryToken />
+    <input type="hidden" name="returnUrl" value="@ReturnUrl" />
+    @foreach (var language in Text.Languages)
+    {
+        <button type="submit" name="language" value="@language" aria-pressed="@(Text.CurrentLanguage == language ? "true" : "false")" lang="@language" title="@T[$"language.{language}"]">@language.ToUpperInvariant()</button>
+    }
+</form>
+
+@code {
+    [Parameter]
+    public bool Light { get; set; }
+
+    private string ReturnUrl => "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+}

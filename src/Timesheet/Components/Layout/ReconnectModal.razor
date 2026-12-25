@@ -1,0 +1,31 @@
+<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
+
+<dialog id="components-reconnect-modal" data-nosnippet>
+    <div class="components-reconnect-container">
+        <div class="components-rejoining-animation" aria-hidden="true">
+            <div></div>
+            <div></div>
+        </div>
+        <p class="components-reconnect-first-attempt-visible">
+            @T["reconnect.first"]
+        </p>
+        <p class="components-reconnect-repeated-attempt-visible">
+            @T["reconnect.again"] <span id="components-seconds-to-next-attempt"></span> s
+        </p>
+        <p class="components-reconnect-failed-visible">
+            @T["reconnect.failed"]
+        </p>
+        <button id="components-reconnect-button" class="components-reconnect-failed-visible">
+            @T["reconnect.retry"]
+        </button>
+        <p class="components-pause-visible">
+            @T["reconnect.paused"]
+        </p>
+        <p class="components-resume-failed-visible">
+            @T["reconnect.failed"]
+        </p>
+        <button id="components-resume-button" class="components-pause-visible components-resume-failed-visible">
+            @T["reconnect.resume"]
+        </button>
+    </div>
+</dialog>

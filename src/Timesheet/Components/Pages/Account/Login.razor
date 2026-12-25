@@ -1,0 +1,98 @@
+@page "/login"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject AccountService Accounts
+@inject NavigationManager Navigation
+
+<PageTitle>@T["login.title"] – @T["app.name"]</PageTitle>
+
+<div class="card card-body stack">
+    <div class="row-between">
+        <div class="auth-brand">
+            <img src="favicon.svg" alt="" />
+            <div>
+                <h1>@T["app.name"]</h1>
+                <p class="muted small">@T["login.subtitle"]</p>
+            </div>
+        </div>
+        <LanguageSwitch Light="true" />
+    </div>
+
+    @if (message is not null)
+    {
+        <div class="alert alert-error" role="alert">@message</div>
+    }
+    else if (Changed)
+    {
+        <div class="alert alert-ok" role="status">@T["login.password_changed"]</div>
+    }
+
+    <EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync" method="post" class="stack">
+        <div class="field">
+            <label for="email">@T["user.email"]</label>
+            <InputText id="email" type="email" class="input" @bind-Value="Input.Email" autocomplete="username" required />
+        </div>
+        <div class="field">
+            <label for="password">@T["user.password"]</label>
+            <InputText id="password" type="password" class="input" @bind-Value="Input.Password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">@T["login.submit"]</button>
+    </EditForm>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private LoginInput Input { get; set; } = default!;
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "changed")]
+    private bool Changed { get; set; }
+
+    private string? message;
+
+    public sealed class LoginInput
+    {
+        public string Email { get; set; } = "";
+
+        public string Password { get; set; } = "";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        if (!HttpMethods.IsGet(HttpContext.Request.Method))
+        {
+            return;
+        }
+        if (!await Accounts.AnyUsersAsync())
+        {
+            Navigation.NavigateTo("/setup");
+        }
+    }
+
+    private async Task SignInAsync()
+    {
+        var (outcome, user) = await Accounts.LoginAsync(Input.Email, Input.Password);
+        switch (outcome)
+        {
+            case LoginOutcome.Success:
+                await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, AccountService.Principal(user!));
+                Navigation.NavigateTo(Endpoints.IsLocal(ReturnUrl) ? ReturnUrl! : "/", forceLoad: true);
+                break;
+            case LoginOutcome.Locked:
+                message = T["login.locked", (int)AccountService.LockoutDuration.TotalMinutes];
+                break;
+            default:
+                message = T["login.invalid"];
+                break;
+        }
+    }
+}

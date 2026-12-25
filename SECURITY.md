@@ -1,0 +1,28 @@
+# Security policy
+
+Please do not open a public issue for a security problem. Report it through GitHub's
+[private vulnerability reporting](https://github.com/JSP-IT/timesheet/security/advisories/new) with the version, a
+description and, if possible, steps to reproduce. Do not include real employee information.
+
+## How the application protects working-time data
+
+- **Authentication:** every page except sign-in, first-run setup and the health check needs an account. Passwords are
+  hashed with PBKDF2 and have at least 10 characters. Five failed sign-ins lock the account for 15 minutes, and sign-in
+  and setup are rate limited per IP address.
+- **Sessions:** an encrypted, `HttpOnly`, `SameSite=Strict` cookie. A changed password or role, or a closed account,
+  ends the other sessions.
+- **Authorization:** checked on the server from the current account for every action. A person that someone may not see
+  gives the same answer as one that does not exist.
+- **Integrity:** the database itself refuses overlapping entries, changes to the entries of a locked week, and changes
+  to approval steps and the audit log. Version numbers detect simultaneous edits.
+- **Browser:** antiforgery tokens, a Content Security Policy without inline scripts or styles, no framing, and no
+  caching of signed-in pages.
+- **Reports:** CSV texts cannot run as formulas.
+- **Container:** no shell or package manager, and a user without root rights.
+
+## Operating it
+
+- Create the administrator's account right after the first start: until then, anyone who reaches the page can.
+- Serve it over HTTPS with `SECURE_COOKIES=true`, and set `TRUSTED_PROXIES`.
+- Keep the data volume and its backups private.
+- Never use the sample data for real work: its password is public.

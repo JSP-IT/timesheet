@@ -1,0 +1,22 @@
+<input id="@Id" class="input" maxlength="64" list="@(Id + "-list")" autocomplete="off" value="@Value"
+       @onchange="e => ValueChanged.InvokeAsync((string?)e.Value)" />
+<datalist id="@(Id + "-list")">
+    @foreach (var id in Zones)
+    {
+        <option value="@id"></option>
+    }
+</datalist>
+
+@code {
+    private static readonly List<string> Zones =
+        [.. TimeZoneInfo.GetSystemTimeZones().Where(z => z.HasIanaId && z.Id.Contains('/', StringComparison.Ordinal)).Select(z => z.Id).Order(StringComparer.Ordinal)];
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = "";
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> ValueChanged { get; set; }
+}

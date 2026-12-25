@@ -1,0 +1,102 @@
+@page "/admin/teams"
+@inherits WorkPage
+@inject AdminService Admin
+
+<PageTitle>@T["nav.teams"] – @T["app.name"]</PageTitle>
+<div class="page-head"><div><h1>@T["nav.teams"]</h1><p>@T["admin.teams_hint"]</p></div></div>
+
+<Ready>
+<div class="stack">
+    <form class="card card-body stack" @onsubmit="SaveAsync">
+        <h2>@(id is null ? T["admin.add"] : T["app.edit"])</h2>
+        @if (Message is not null)
+        {
+            <div class="alert alert-error" role="alert">@Message</div>
+        }
+        <div class="field"><label for="t-name">@T["user.name"]</label><input id="t-name" class="input" required maxlength="100" @bind="form.Name" /></div>
+        <fieldset class="stack-sm">
+            <legend>@T["admin.members"]</legend>
+            <div class="chips">
+                @foreach (var user in users.Where(u => u.IsActive || form.MemberIds.Contains(u.Id)))
+                {
+                    <label class="chip"><input type="checkbox" checked="@form.MemberIds.Contains(user.Id)" @onchange="e => Set(form.MemberIds, user.Id, e)" /> @user.Name</label>
+                }
+            </div>
+        </fieldset>
+        <fieldset class="stack-sm">
+            <legend>@T["admin.leads"]</legend>
+            <div class="chips">
+                @foreach (var user in users.Where(u => (u.IsActive && u.Role >= UserRole.Supervisor) || form.LeadIds.Contains(u.Id)))
+                {
+                    <label class="chip"><input type="checkbox" checked="@form.LeadIds.Contains(user.Id)" @onchange="e => Set(form.LeadIds, user.Id, e)" /> @user.Name</label>
+                }
+            </div>
+        </fieldset>
+        <label class="check"><input type="checkbox" @bind="form.IsActive" /> <span>@T["admin.active"]</span></label>
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">@T["app.save"]</button>
+            @if (id is not null)
+            {
+                <button type="button" class="btn btn-ghost" @onclick="Clear">@T["app.cancel"]</button>
+            }
+        </div>
+    </form>
+    <section class="card table-wrap">
+        <table class="table">
+            <thead><tr><th scope="col">@T["user.name"]</th><th scope="col">@T["admin.members"]</th><th scope="col">@T["admin.leads"]</th><th scope="col">@T["admin.status"]</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var team in teams)
+                {
+                    <tr>
+                        <td>@team.Name</td>
+                        <td>@string.Join(", ", team.Members.Where(m => !m.IsLead).Select(m => m.User.Name).Order())</td>
+                        <td>@string.Join(", ", team.Members.Where(m => m.IsLead).Select(m => m.User.Name).Order())</td>
+                        <td>@T[team.IsActive ? "admin.active" : "admin.inactive"]</td>
+                        <td class="num"><button type="button" class="btn btn-ghost btn-sm" @onclick="() => Edit(team)">@T["app.edit"]</button></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+</div>
+</Ready>
+
+@code {
+    private List<Team> teams = [];
+    private List<User> users = [];
+    private TeamForm form = new();
+    private int? id;
+
+    protected override Task OnInitializedAsync() => TryAsync(LoadAsync);
+
+    private async Task LoadAsync(Actor actor) => (teams, users) = (await Admin.TeamsAsync(actor), await Admin.UsersAsync(actor));
+
+    private void Clear() => (id, form) = (null, new());
+
+    private void Edit(Team team) => (id, form) = (team.Id, new()
+    {
+        Name = team.Name,
+        IsActive = team.IsActive,
+        MemberIds = [.. team.Members.Where(m => !m.IsLead).Select(m => m.UserId)],
+        LeadIds = [.. team.Members.Where(m => m.IsLead).Select(m => m.UserId)],
+    });
+
+    private static void Set(HashSet<int> ids, int user, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            ids.Add(user);
+        }
+        else
+        {
+            ids.Remove(user);
+        }
+    }
+
+    private Task SaveAsync() => TryAsync(async actor =>
+    {
+        await Admin.SaveTeamAsync(actor, id, form);
+        await LoadAsync(actor);
+        Clear();
+    });
+}
