@@ -48,8 +48,22 @@ By JSP-IT Solutions.
 | **Approvals** | **Approving a week** |
 | ![The same week in the dark theme](docs/screenshots/week-dark.png) | ![The audit log](docs/screenshots/audit.png) |
 | **Dark theme** | **Audit log** (administrators) |
-| ![Oma viikko suomeksi](docs/screenshots/week-fi.png) | <img src="docs/screenshots/week-phone.png" alt="The week on a phone" width="300"> |
-| **Finnish** | **Phone** |
+| <img src="docs/screenshots/week-phone.png" alt="The week on a phone" width="300"> | |
+| **Phone** | |
+
+<details>
+<summary>Kuvat suomeksi (in Finnish)</summary>
+
+| | |
+| --- | --- |
+| ![Oma viikko: ajastin, uusi kirjaus ja päivien kirjaukset](docs/screenshots/fi/week.png) | ![Lähetetty viikko, jonka voi hyväksyä tai palauttaa](docs/screenshots/fi/approve.png) |
+| **Oma viikko** | **Viikon hyväksyminen** |
+| ![Viikot, jotka odottavat hyväksyntää](docs/screenshots/fi/approvals.png) | ![Tapahtumaloki](docs/screenshots/fi/audit.png) |
+| **Hyväksynnät** | **Tapahtumaloki** (ylläpitäjät) |
+| ![Sama viikko tummalla teemalla](docs/screenshots/fi/week-dark.png) | <img src="docs/screenshots/fi/week-phone.png" alt="Viikko puhelimella" width="300"> |
+| **Tumma teema** | **Puhelin** |
+
+</details>
 
 JSP-Timesheet records and approves time. It does not calculate pay, overtime or flexitime balances, and it does not
 check that working hours follow the law or a collective agreement.
@@ -108,8 +122,10 @@ own, so that people stay signed in over a restart.
 In the same folder, this adds a fictitious company to an empty database:
 
 ```bash
-SAMPLE_DATA=true docker compose up -d
+SAMPLE_DATA=true DEFAULT_LANGUAGE=en docker compose up -d
 ```
+
+The company is in the default language: `fi` or `en`.
 
 Sign in as
 `admin@example.com`, `supervisor@example.com` or `employee@example.com` with the password `sample-password`. The
@@ -165,7 +181,7 @@ their UTC offset. Texts that a spreadsheet would run as a formula are made harml
 | `SECURE_COOKIES` | `false` | Set to `true` when the application is served over HTTPS. |
 | `TRUSTED_PROXIES` | empty | IP addresses of reverse proxies whose forwarded headers are trusted, separated by commas. |
 | `TRUSTED_NETWORKS` | empty | The same as networks, such as `172.16.0.0/12`, when the proxy's address changes. |
-| `SAMPLE_DATA` | `false` | Adds the sample data to an empty database. |
+| `SAMPLE_DATA` | `false` | Adds the sample data to an empty database, in the default language. |
 | `POSTGRES_PASSWORD` | – | Required with `compose.postgres.yaml`. |
 
 Without Docker, the settings are those of [appsettings.json](src/Timesheet/appsettings.json); as environment

@@ -6,6 +6,10 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Changed
+
+- The sample data is in the default language: Finnish or English.
+
 ## [0.1.0] - 2026-12-25
 
 First release.

@@ -130,7 +130,7 @@ await using (var db = await app.Services.GetRequiredService<IDbContextFactory<Ti
 
 if (config.GetValue("Seed:SampleData", false))
 {
-    await SampleData.AddAsync(app.Services);
+    await SampleData.AddAsync(app.Services, Text.Normalize(config["App:DefaultLanguage"] ?? "fi"));
 }
 
 app.UseForwardedHeaders();
