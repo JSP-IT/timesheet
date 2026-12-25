@@ -83,6 +83,11 @@ public sealed class Settings
     public string OrganizationName { get; set; } = "";
 
     public string TimeZoneId { get; set; } = "Europe/Helsinki";
+
+    public const int ImportIdMaxLength = 100;
+
+    /// <summary>The id of the suite export that was last imported here, or null.</summary>
+    public string? LastImportId { get; set; }
 }
 
 /// <summary>One entry of the audit trail. The database refuses changes to entries.</summary>

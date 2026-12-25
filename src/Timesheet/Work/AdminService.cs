@@ -44,6 +44,9 @@ public sealed class ProjectForm
     /// <summary>The customer's name; a new customer is added when no customer has it. Empty for the organisation's own work.</summary>
     public string? CustomerName { get; set; }
 
+    /// <summary>Where the customer was looked up, when it was. Counts only while the name is still the one found there.</summary>
+    public DirectoryCustomer? CustomerSource { get; set; }
+
     public bool BillableByDefault { get; set; }
 
     public bool IsActive { get; set; } = true;
@@ -55,7 +58,7 @@ public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory
     public async Task<List<Project>> ProjectsAsync(bool openOnly, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await db.Projects.AsNoTracking().Include(p => p.Customer).Where(p => p.IsActive || !openOnly)
+        return await db.Projects.AsNoTracking().Include(p => p.Customer).Where(p => !openOnly || (p.IsActive && !p.IsDemo))
             .OrderBy(p => p.Customer!.Name).ThenBy(p => p.Name).ToListAsync(ct);
     }
 
@@ -89,6 +92,10 @@ public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory
                 throw new WorkException("email");
             }
             var user = id is null ? null : await db.Users.FindAsync([id], ct) ?? throw new WorkException("not_found");
+            if (user is { IsDemo: true })
+            {
+                throw new WorkException("demo_user");
+            }
             if (await db.Users.AnyAsync(u => u.Email == email && u.Id != id, ct))
             {
                 throw new WorkException("email_taken");
@@ -172,6 +179,11 @@ public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory
             if (customerName is not null)
             {
                 customer = await db.Customers.SingleOrDefaultAsync(c => c.Name == customerName, ct) ?? new Customer { Name = customerName };
+                if (form.CustomerSource is { } source && source.Name == customerName && customer is { SourceApp: null, IsDemo: false })
+                {
+                    (customer.SourceApp, customer.SourceName, customer.SourceUrl) = (source.SourceApp, source.SourceName, source.Url);
+                    customer.BusinessId ??= source.BusinessId.Length > 0 ? source.BusinessId : null;
+                }
             }
             if (project is null)
             {
@@ -206,7 +218,7 @@ public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory
         SaveAsync(actor, "settings", async db =>
         {
             var settings = await db.Settings.SingleAsync(ct);
-            settings.OrganizationName = Optional(organizationName, 200) ?? "";
+            settings.OrganizationName = Optional(organizationName, 150) ?? "";
             settings.TimeZoneId = Zone(timeZoneId) ?? throw new WorkException("time_zone");
             return (() => settings.Id, $"time_zone:{settings.TimeZoneId}");
         }, ct);

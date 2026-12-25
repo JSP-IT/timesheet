@@ -31,7 +31,7 @@ public sealed partial class LocalizationTests
         Assert.Equal([], refusals.Where(k => !texts.ContainsKey("error." + k)));
         Assert.Equal([], Key().Matches(code).Select(m => m.Groups[1].Value).Where(k => !k.EndsWith('.') && !texts.ContainsKey(k)).Distinct());
 
-        string[] built = ["error.", "status.", "step.", "role.", "language.", "action.", "suite.feed.", "suite.kind."];
+        string[] built = ["error.", "status.", "step.", "role.", "language.", "action.", "suite.feed.", "suite.kind.", "demo."];
         Assert.Equal([], texts.Keys.Where(k => !built.Any(k.StartsWith) && !code.Contains($"\"{k}\"", StringComparison.Ordinal)));
     }
 

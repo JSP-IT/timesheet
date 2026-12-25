@@ -13,6 +13,20 @@ services:
       Seed__SampleData: ${SAMPLE_DATA:-false}
       Security__SecureCookies: ${SECURE_COOKIES:-false}
       Security__TrustedProxies: ${TRUSTED_PROXIES:-}
+      Security__TrustedNetworks: ${TRUSTED_NETWORKS:-}
+      # Single sign-on and JSP-IT Business Suite: see the README.
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_CLIENT_SECRET_FILE: ${OIDC_CLIENT_SECRET_FILE:-}
+      OIDC_PROVIDER_NAME: ${OIDC_PROVIDER_NAME:-}
+      AUTH_LOCAL_LOGIN: ${AUTH_LOCAL_LOGIN:-true}
+      SUITE_URL: ${SUITE_URL:-}
+      SUITE_INTERNAL_URL: ${SUITE_INTERNAL_URL:-}
+      SUITE_DIRECTORY_URL: ${SUITE_DIRECTORY_URL:-}
+      # true: no outbound connections at all.
+      ISOLATED_MODE: ${ISOLATED_MODE:-false}
     volumes:
       - data:/data
     restart: unless-stopped

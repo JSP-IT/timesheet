@@ -1,0 +1,117 @@
+# Suite endpoints
+
+JSP-Timesheet offers the endpoints of the JSP-IT Business Suite integration contract, version 1, under `/api/suite/`.
+They exist only when [single sign-on](../README.md#single-sign-on) is on and answer 404 otherwise, also in
+[isolated mode](../README.md#isolated-mode).
+
+## Requests
+
+- **Authentication:** `Authorization: Bearer <access token>`, an access token of the single sign-on provider. The
+  issuer, the signature, the lifetime and the audience (the app's client id) are checked. The role comes from the
+  token, and a person without an account gets one, as at the first sign-in.
+- **Language:** `Accept-Language` with `fi` or `en`.
+- **Caching:** every answer has `Cache-Control: no-store`.
+
+| Endpoint | Role | Purpose |
+| --- | --- | --- |
+| `GET /api/suite/summary` | any | Numbers for the dashboard |
+| `GET /api/suite/feed` | any | What others did today |
+| `GET /api/suite/notifications` | any | What needs the person's attention |
+| `GET /api/suite/demo` | any | Whether there is example data |
+| `POST /api/suite/demo`, `DELETE /api/suite/demo` | admin | Adds or removes example data |
+| `GET /api/suite/export` | admin | Everything the organisation has in the app |
+| `GET /api/suite/import`, `POST /api/suite/import` | admin | Whether an import is possible; the import |
+
+There is no `/api/suite/agenda`: the app has no dates ahead of today, and an app without an agenda answers 404.
+
+## Errors
+
+An error is a problem document (`application/problem+json`) with a stable `error` and a translated `message`:
+
+| Status | `error` | When |
+| --- | --- | --- |
+| 400 | `validation` | A parameter is not valid. |
+| 401 | `unauthorized`, `invalid_token` | The token is missing or not valid. |
+| 403 | `forbidden` | No role in this app, a closed account, or the endpoint needs an administrator. |
+| 413 | `too_large` | The import is larger than 64 MB. |
+| 503 | `unavailable` | The keys of the single sign-on provider cannot be read. |
+
+A refused import answers plain JSON, as described [below](#export-and-import).
+
+## Summary
+
+```json
+{
+  "contract": 1,
+  "app": "timesheet",
+  "items": [
+    { "id": "hours_this_week", "label": "Hours this week", "value": 22, "tone": "neutral", "url": "https://timesheet.example.com/" },
+    { "id": "weeks_to_submit", "label": "Weeks to submit", "value": 1, "tone": "warning", "url": "https://timesheet.example.com/week/2027-W05" },
+    { "id": "weeks_to_approve", "label": "Weeks to approve", "value": 3, "tone": "warning", "url": "https://timesheet.example.com/approvals" }
+  ]
+}
+```
+
+- `hours_this_week`: full hours, rounded down.
+- `weeks_to_submit`: the person's weeks before this one that have entries and are not submitted, from the last 26
+  weeks, and every week that was returned to them. The link opens the oldest.
+- `weeks_to_approve`: only for supervisors and administrators, the weeks that they may decide on.
+
+## Feed
+
+`GET /api/suite/feed?date=2027-02-10&tz=Europe/Helsinki`. Both parameters are optional: today, and the person's own
+time zone. The items are of the kind `activity`: decisions of others on the person's own weeks, and weeks submitted by
+the people whose weeks they approve. What the person did themselves is left out. At most 50 items.
+
+## Notifications
+
+`GET /api/suite/notifications?since=2027-01-11T00:00:00Z`. `since` is an RFC 3339 time; without it, the last 30 days.
+At most 100 items, the newest first.
+
+| Kind | `id` | `time` |
+| --- | --- | --- |
+| `week_to_submit` | `submit:2027-w05` | The end of the week in the person's time zone |
+| `week_returned` | `returned:2027-w05` | When it was returned or reopened |
+| `week_approved` | `approved:2027-w05` | When it was approved |
+| `week_to_approve` (supervisors and administrators) | `approve:12:2027-w05` | When it was submitted |
+
+A notification disappears when it no longer applies. The same week needing attention again has the same `id` and a
+later `time`.
+
+## Example data
+
+`POST /api/suite/demo?tz=Europe/Helsinki` adds a team of three fictitious people with projects and three weeks of time,
+in the language of the request, and replaces an earlier set. `DELETE` removes it. Only marked rows are removed. The
+example people cannot sign in, and real people cannot record time on example projects.
+
+## Export and import
+
+`GET /api/suite/export` answers a document of the format `timesheet-suite-export`, version 1:
+
+| Part | Contents |
+| --- | --- |
+| `users` | `ref`, `email`, `name`, `active` and `prefs` (`locale`, `timeZone`) |
+| `data.settings` | `organizationName`, `timeZone` |
+| `data.teams` | With `members`: `user` (a `ref`) and `lead` |
+| `data.customers`, `data.projects` | As on the projects page, with the customer's source in another app |
+| `data.entries` | `date`, `start` and `end` in UTC or null, `minutes`, `timeZone`, `projectId`, `description`, `billable` |
+| `data.weeks` | `monday`, `status` and the approval `steps` |
+| `data.audit` | The audit log, except the exports, imports and example data of this installation |
+
+Passwords, sessions, single sign-on subjects, roles and example data are never in it. **The document contains personal
+data:** keep it encrypted and delete it when it is no longer needed. Every export and import is in the audit log.
+
+`POST /api/suite/import` takes `{"contract": 1, "exportId": "...", "document": {...}, "urlRewrites": [...]}` into an app
+without teams, customers, projects, entries or weeks. Example data does not count and is removed. The whole document is
+checked first, and nothing is written if anything is wrong.
+
+- People are matched by email address. New ones get the role *Employee* and no password; their role comes at the first
+  sign-in.
+- Records keep their ids. People do not, and the audit log is changed to match.
+- `urlRewrites` apply to the customers' links to other apps.
+
+| Status | `error` | When |
+| --- | --- | --- |
+| 400 | `unsupported_format` | Another format, or a newer version. |
+| 400 | `invalid_document` | `detail` tells what is wrong, in English. |
+| 409 | `not_empty` | `blocking` has the number of records of each kind. |

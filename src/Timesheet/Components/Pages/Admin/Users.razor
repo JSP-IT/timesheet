@@ -79,7 +79,7 @@
                         <td>@user.Email</td>
                         <td>@T["role." + user.Role.ToString().ToLowerInvariant()]</td>
                         <td>@T[user.IsActive ? "admin.active" : "admin.inactive"]</td>
-                        <td class="num"><a class="btn btn-ghost btn-sm" href="/people/@user.Id/personal-data.json" download>@T["account.export_short"]</a> <button type="button" class="btn btn-ghost btn-sm" @onclick="() => Edit(user)">@T["app.edit"]</button></td>
+                        <td class="num"><a class="btn btn-ghost btn-sm" href="/people/@user.Id/personal-data.json" download>@T["account.export_short"]</a> @if (!user.IsDemo) { <button type="button" class="btn btn-ghost btn-sm" @onclick="() => Edit(user)">@T["app.edit"]</button> }</td>
                     </tr>
                 }
             </tbody>

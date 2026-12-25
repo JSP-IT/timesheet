@@ -250,6 +250,7 @@ public sealed class AccountService(IDbContextFactory<TimesheetDbContext> dbFacto
         }
         else
         {
+            // A request at the same moment may have added or linked this very person since the question above.
             user = await db.Users.SingleOrDefaultAsync(u => u.Email == email, ct);
             if (user is null)
             {
@@ -260,11 +261,11 @@ public sealed class AccountService(IDbContextFactory<TimesheetDbContext> dbFacto
             {
                 return new(SsoLinkOutcome.DemoUser, null);
             }
-            else if (user.OidcSubject is not null)
+            else if (user.OidcSubject is not null && user.OidcSubject != subject)
             {
                 return new(SsoLinkOutcome.EmailLinkedToOther, null);
             }
-            else if (!emailVerified)
+            else if (user.OidcSubject is null && !emailVerified)
             {
                 return new(SsoLinkOutcome.EmailUnverified, null);
             }

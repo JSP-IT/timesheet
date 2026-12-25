@@ -59,6 +59,11 @@ public sealed partial class BrowserTests
             await messages.GetByRole(AriaRole.Button, new() { Name = "Dismiss" }).First.ClickAsync();
             await Expect(messages).Not.ToContainTextAsync("Service break");
             await Expect(page.Locator("#main")).ToBeFocusedAsync();
+            // The message is gone from the page at once, and the dashboard hears of it right after.
+            for (var i = 0; i < 50 && !dashboard.Requests.Any(r => r.Method == HttpMethod.Post); i++)
+            {
+                await Task.Delay(100);
+            }
             Assert.Contains(dashboard.Requests, r => r.Url.AbsolutePath == "/api/suite-bar/messages/7/dismiss");
 
             // With the dashboard down the page is as before, without the bar.

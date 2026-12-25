@@ -138,6 +138,7 @@ public static partial class SingleSignOn
         }).AllowAnonymous();
 
         SuiteApi.Map(app);
+        SuiteData.Map(app);
         SuiteApi.MapUnknown(app);
         app.MapSuiteBar();
     }
