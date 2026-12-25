@@ -10,7 +10,7 @@ namespace Timesheet.Components;
 public abstract class WorkPage : ComponentBase
 {
     [CascadingParameter]
-    private Task<AuthenticationState> AuthState { get; set; } = default!;
+    protected Task<AuthenticationState> AuthState { get; set; } = default!;
 
     [Inject]
     private AccountService Accounts { get; set; } = default!;

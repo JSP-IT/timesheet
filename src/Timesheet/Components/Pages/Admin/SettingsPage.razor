@@ -1,9 +1,15 @@
 @page "/admin/settings"
 @inherits WorkPage
 @inject AdminService Admin
+@inject SuiteSettings Suite
 
 <PageTitle>@T["nav.settings"] – @T["app.name"]</PageTitle>
 <div class="page-head"><h1>@T["nav.settings"]</h1></div>
+
+@if (Suite.Isolated)
+{
+    <div class="alert alert-info mb-1" role="note">@T["isolated.notice"]</div>
+}
 
 <Ready>
 <form class="card card-body stack" @onsubmit="SaveAsync">

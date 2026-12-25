@@ -170,6 +170,10 @@ namespace Timesheet.Migrations.Postgres
                     b.Property<int>("Id")
                         .HasColumnType("integer");
 
+                    b.Property<string>("LastImportId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("OrganizationName")
                         .IsRequired()
                         .HasMaxLength(150)

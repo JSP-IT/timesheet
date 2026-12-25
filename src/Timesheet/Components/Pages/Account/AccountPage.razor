@@ -1,6 +1,7 @@
 @page "/account"
 @inherits WorkPage
 @inject AdminService Admin
+@inject SuiteSettings Suite
 
 <PageTitle>@T["nav.account"] – @T["app.name"]</PageTitle>
 <div class="page-head"><h1>@T["nav.account"]</h1></div>
@@ -23,7 +24,10 @@
         </div>
         <div class="form-actions">
             <button type="submit" class="btn btn-primary">@T["app.save"]</button>
-            <a class="btn btn-secondary" href="/account/password">@T["password.title"]</a>
+            @if (hasPassword && Suite.LocalLogin)
+            {
+                <a class="btn btn-secondary" href="/account/password">@T["password.title"]</a>
+            }
         </div>
     </form>
     <section class="card card-body stack-sm">
@@ -41,13 +45,15 @@
     private Settings? settings;
     private string? zone;
     private bool saved;
+    private bool hasPassword;
     private int me;
 
     protected override Task OnInitializedAsync() => TryAsync(async actor =>
     {
         me = actor.UserId;
         settings = await Admin.SettingsAsync();
-        zone = (await Users.GetAsync(actor.UserId))?.TimeZoneId;
+        var user = await Users.GetAsync(actor.UserId);
+        (zone, hasPassword) = (user?.TimeZoneId, user?.HasPassword == true);
     });
 
     private async Task SaveAsync() => saved = await TryAsync(actor => Admin.SaveOwnTimeZoneAsync(actor, zone));

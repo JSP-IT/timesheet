@@ -196,8 +196,9 @@ public sealed class TimeEntryService(IDbContextFactory<TimesheetDbContext> dbFac
 
     private static async Task ApplyDetailsAsync(TimesheetDbContext db, TimeEntry entry, int? projectId, string? description, bool isBillable, CancellationToken ct)
     {
-        // A closed project stays on the entries that already have it, but takes no new ones.
-        if (projectId is { } project && !await db.Projects.AnyAsync(p => p.Id == project && (p.IsActive || p.Id == entry.ProjectId), ct))
+        // A closed project stays on the entries that already have it, but takes no new ones. Example projects take no real
+        // time, so they can be removed at any time.
+        if (projectId is { } project && !await db.Projects.AnyAsync(p => p.Id == project && !p.IsDemo && (p.IsActive || p.Id == entry.ProjectId), ct))
         {
             throw new WorkException("project");
         }

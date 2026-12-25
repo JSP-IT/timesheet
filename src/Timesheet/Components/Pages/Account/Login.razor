@@ -6,6 +6,7 @@
 @using Microsoft.AspNetCore.Authentication.Cookies
 @inject AccountService Accounts
 @inject NavigationManager Navigation
+@inject SuiteSettings Suite
 
 <PageTitle>@T["login.title"] – @T["app.name"]</PageTitle>
 
@@ -29,18 +30,37 @@
     {
         <div class="alert alert-ok" role="status">@T["login.password_changed"]</div>
     }
+    else if (signedOut)
+    {
+        <div class="alert alert-ok" role="status">@T["login.signed_out"]</div>
+    }
 
-    <EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync" method="post" class="stack">
-        <div class="field">
-            <label for="email">@T["user.email"]</label>
-            <InputText id="email" type="email" class="input" @bind-Value="Input.Email" autocomplete="username" required />
-        </div>
-        <div class="field">
-            <label for="password">@T["user.password"]</label>
-            <InputText id="password" type="password" class="input" @bind-Value="Input.Password" autocomplete="current-password" required />
-        </div>
-        <button type="submit" class="btn btn-primary btn-block">@T["login.submit"]</button>
-    </EditForm>
+    @if (Suite.Enabled)
+    {
+        @* A full page load: the browser leaves for the single sign-on provider. *@
+        <a class="btn btn-primary btn-block" href="@SsoHref" data-enhance-nav="false">
+            @(Suite.ProviderName.Length > 0 ? T["sso.button_named", Suite.ProviderName] : T["sso.button"])
+        </a>
+    }
+
+    @if (Suite.LocalLogin)
+    {
+        @if (Suite.Enabled)
+        {
+            <p class="muted small auth-divider">@T["sso.or_password"]</p>
+        }
+        <EditForm Model="Input" FormName="login" OnValidSubmit="SignInAsync" method="post" class="stack">
+            <div class="field">
+                <label for="email">@T["user.email"]</label>
+                <InputText id="email" type="email" class="input" @bind-Value="Input.Email" autocomplete="username" required />
+            </div>
+            <div class="field">
+                <label for="password">@T["user.password"]</label>
+                <InputText id="password" type="password" class="input" @bind-Value="Input.Password" autocomplete="current-password" required />
+            </div>
+            <button type="submit" class="btn @(Suite.Enabled ? "btn-secondary" : "btn-primary") btn-block">@T["login.submit"]</button>
+        </EditForm>
+    }
 </div>
 
 @code {
@@ -57,6 +77,10 @@
     private bool Changed { get; set; }
 
     private string? message;
+    private bool signedOut;
+
+    private string SsoHref => SingleSignOn.LoginPath.TrimStart('/')
+        + (Endpoints.IsLocal(ReturnUrl) ? "?next=" + Uri.EscapeDataString(ReturnUrl!) : "");
 
     public sealed class LoginInput
     {
@@ -72,14 +96,28 @@
         {
             return;
         }
-        if (!await Accounts.AnyUsersAsync())
+        if (Suite.LocalLogin && await Accounts.NeedsSetupAsync(Suite.Isolated))
         {
             Navigation.NavigateTo("/setup");
+        }
+        else if (SingleSignOn.TakeSignedOut(HttpContext))
+        {
+            // After signing out the page stays, with its notice: the provider's session has ended too.
+            signedOut = true;
+        }
+        else if (!Changed && HttpContext.User.Identity?.IsAuthenticated != true
+            && SingleSignOn.AutomaticSignInUrl(HttpContext, Suite, ReturnUrl) is { } sso)
+        {
+            Navigation.NavigateTo(sso, forceLoad: true);
         }
     }
 
     private async Task SignInAsync()
     {
+        if (!Suite.LocalLogin)
+        {
+            return;
+        }
         var (outcome, user) = await Accounts.LoginAsync(Input.Email, Input.Password);
         switch (outcome)
         {

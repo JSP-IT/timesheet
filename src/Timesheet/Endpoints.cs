@@ -8,6 +8,7 @@ using Timesheet.Core;
 using Timesheet.Data;
 using Timesheet.Localization;
 using Timesheet.Reports;
+using Timesheet.Suite;
 using Timesheet.Work;
 
 namespace Timesheet;
@@ -18,14 +19,19 @@ public static class Endpoints
     public static void Map(WebApplication app)
     {
         ArgumentNullException.ThrowIfNull(app);
-        app.MapPost("/logout", async (HttpContext context, IAntiforgery antiforgery) =>
+        app.MapPost("/logout", async (HttpContext context, IAntiforgery antiforgery, SuiteSettings suite, SuiteTokenStore tokens) =>
         {
             if (!await antiforgery.IsRequestValidAsync(context))
             {
                 return Results.BadRequest();
             }
+            tokens.Remove(context.User);
+            // A session from single sign-on also ends at the provider, which then sends the browser back here.
+            var idToken = await SingleSignOn.SessionIdTokenAsync(context);
             await context.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-            return Results.LocalRedirect("/login");
+            SingleSignOn.RememberSignOut(context);
+            var endSession = await SingleSignOn.EndSessionUrlAsync(context, suite, idToken);
+            return endSession is null ? Results.LocalRedirect("/login") : Results.Redirect(endSession);
         });
 
         app.MapPost("/language", async (HttpContext context, IAntiforgery antiforgery, IDbContextFactory<TimesheetDbContext> dbFactory) =>
@@ -50,12 +56,14 @@ public static class Endpoints
                 {
                     user.Locale = language;
                     await db.SaveChangesAsync();
-                    await context.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, AccountService.Principal(user));
+                    await AccountService.RenewAsync(context, user);
                 }
             }
             var returnUrl = form["returnUrl"].ToString();
             return Results.LocalRedirect(IsLocal(returnUrl) ? returnUrl : "/");
         });
+
+        app.MapSingleSignOn();
 
         app.MapGet("/people/{userId:int}/personal-data.json", PersonalDataAsync).RequireAuthorization();
 

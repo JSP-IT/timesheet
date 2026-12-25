@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -8,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Timesheet.Auth;
 using Timesheet.Data;
 using Timesheet.Domain;
+using Timesheet.Suite;
 
 namespace Timesheet.Tests;
 
@@ -19,6 +22,15 @@ public sealed partial class WebApp : WebApplicationFactory<Program>, IAsyncLifet
     private static readonly Lazy<string> PasswordHash = new(() => AccountService.HashPassword(new User { Name = "", Email = "" }, Password));
 
     private string database = "";
+
+    /// <summary>A fake single sign-on provider that answers the app's back-channel requests in memory.</summary>
+    public FakeOidcProvider? Provider { get; init; }
+
+    /// <summary>More settings, such as those of single sign-on.</summary>
+    public Dictionary<string, string> Settings { get; init; } = [];
+
+    /// <summary>Test services in place of real ones.</summary>
+    public Action<IServiceCollection>? TestServices { get; init; }
 
     public ManualTime Time { get; } = new(TestApp.StartTime);
 
@@ -37,9 +49,9 @@ public sealed partial class WebApp : WebApplicationFactory<Program>, IAsyncLifet
 
     public Task<TimesheetDbContext> DbAsync() => Services.GetRequiredService<IDbContextFactory<TimesheetDbContext>>().CreateDbContextAsync();
 
-    public static async Task<WebApp> StartAsync()
+    public static async Task<WebApp> StartAsync(FakeOidcProvider? provider = null, Dictionary<string, string>? settings = null, Action<IServiceCollection>? services = null)
     {
-        var app = new WebApp();
+        var app = new WebApp { Provider = provider, Settings = settings ?? [], TestServices = services };
         await app.InitializeAsync();
         return app;
     }
@@ -87,7 +99,20 @@ public sealed partial class WebApp : WebApplicationFactory<Program>, IAsyncLifet
         builder.UseSetting("App:DefaultLanguage", "en");
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         builder.UseSetting("Security:SignInAttemptsPerMinute", "1000");
-        builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Time));
+        foreach (var (key, value) in Settings)
+        {
+            builder.UseSetting(key, value);
+        }
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<TimeProvider>(Time);
+            if (Provider is { } provider)
+            {
+                services.Configure<OpenIdConnectOptions>(SingleSignOn.Scheme, o => o.BackchannelHttpHandler = provider);
+                services.Configure<JwtBearerOptions>(SingleSignOn.BearerScheme, o => o.BackchannelHttpHandler = provider);
+            }
+            TestServices?.Invoke(services);
+        });
     }
 
     public override async ValueTask DisposeAsync()

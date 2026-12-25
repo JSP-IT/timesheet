@@ -159,6 +159,10 @@ namespace Timesheet.Migrations.Sqlite
                     b.Property<int>("Id")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("LastImportId")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("OrganizationName")
                         .IsRequired()
                         .HasMaxLength(150)

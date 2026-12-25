@@ -2,14 +2,14 @@
 
 *JSP-Tuntikirjaus* in Finnish. A self-hosted application for recording working time: people record their hours or run
 a timer, submit the week, and a supervisor approves it and exports it as CSV or PDF. In Finnish and English, with
-SQLite or PostgreSQL. No paid services, external APIs or telemetry.
+SQLite or PostgreSQL. It works on its own or as
+part of JSP-IT Business Suite. No paid services, external APIs or telemetry.
 
 By JSP-IT Solutions.
 
 ![A person's week with the timer, the entry form and the entries of each day](docs/screenshots/week.png)
 
-> **Status: v0.1.0, not released yet.** Works on its own with local accounts. Single sign-on (OpenID Connect) and the
-> JSP-IT Business Suite endpoints are planned and not in this version.
+> **Status: v0.1.0, not released yet.**
 
 ## Contents
 
@@ -20,6 +20,9 @@ By JSP-IT Solutions.
 - [Time zones and daylight saving](#time-zones-and-daylight-saving)
 - [Reports](#reports)
 - [Configuration](#configuration)
+- [Single sign-on](#single-sign-on)
+- [JSP-IT Business Suite](#jsp-it-business-suite)
+- [Isolated mode](#isolated-mode)
 - [Privacy](#privacy)
 - [Backup and restore](#backup-and-restore)
 - [Development](#development)
@@ -37,6 +40,8 @@ By JSP-IT Solutions.
 - **Reports** of a week as CSV and PDF.
 - **Audit log** of every change. It cannot be edited.
 - **Data export** of everything stored about a person, for the person and for administrators.
+- **Single sign-on** with OpenID Connect, next to local accounts or instead of them.
+- **Isolated mode** without any outbound connections.
 - Works on phones, and follows the device's light or dark theme.
 
 | | |
@@ -137,6 +142,7 @@ their UTC offset. Texts that a spreadsheet would run as a formula are made harml
 | `DEFAULT_LANGUAGE` | `fi` | `fi` or `en`, before a person has chosen. |
 | `SECURE_COOKIES` | `false` | Set to `true` when the application is served over HTTPS. |
 | `TRUSTED_PROXIES` | empty | IP addresses of reverse proxies whose forwarded headers are trusted, separated by commas. |
+| `TRUSTED_NETWORKS` | empty | The same as networks, such as `172.16.0.0/12`, when the proxy's address changes. |
 | `SAMPLE_DATA` | `false` | Adds the sample data to an empty database. |
 | `POSTGRES_PASSWORD` | – | Required with `compose.postgres.yaml`. |
 
@@ -144,6 +150,53 @@ Without Docker, the settings are those of [appsettings.json](src/Timesheet/appse
 variables, `Security:SessionMinutes` is written `Security__SessionMinutes`.
 
 Serve the application over HTTPS through a reverse proxy when it is used over a network.
+
+## Single sign-on
+
+The application signs people in through an OpenID Connect provider, such as Keycloak, with the authorization code flow
+and PKCE. Local accounts keep working next to it unless they are turned off.
+
+| Variable | Meaning |
+| --- | --- |
+| `OIDC_ISSUER` | The issuer, such as `https://auth.example.com/realms/example`. Turns single sign-on on. |
+| `OIDC_CLIENT_ID` | The client id, by default `timesheet`. |
+| `OIDC_CLIENT_SECRET` | The client secret, or `OIDC_CLIENT_SECRET_FILE` with the path of a file that has it. |
+| `OIDC_PROVIDER_NAME` | The name on the sign-in button. |
+| `PUBLIC_URL` | The application's own address, such as `https://timesheet.example.com`. Required. |
+| `AUTH_LOCAL_LOGIN` | `false` turns off passwords and the first-run setup, and the sign-in page goes straight to the provider. |
+
+At the provider, make a confidential client with the redirect address `<PUBLIC_URL>/auth/oidc/callback` and the
+sign-out address `<PUBLIC_URL>/`. Give it the client roles `employee`, `supervisor` and `admin`, and see that the tokens
+have them in `resource_access.timesheet.roles`.
+
+- A person without any of the roles does not get in. With several, the most privileged one counts.
+- The role is updated at every sign-in, and the audit log records a change.
+- An existing account is linked by its email address, only if the provider has verified the address.
+- Teams, and who approves for them, are managed in the application.
+
+## JSP-IT Business Suite
+
+With single sign-on, the application can be a part of
+[JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). The dashboard then shows the person's hours, weeks
+to submit or approve, and notifications. [docs/api.md](docs/api.md) describes the endpoints.
+
+| Variable | Meaning |
+| --- | --- |
+| `SUITE_URL` | The dashboard's address. Adds a link to it, the bell and the administrators' messages. |
+| `SUITE_INTERNAL_URL` | The dashboard's address for calls from the server, when it is another one. |
+| `SUITE_DIRECTORY_URL` | The address of Quotation Calculator or Contract Reminder for calls from the server. Its customers can then be searched for a project. |
+
+## Isolated mode
+
+`ISOLATED_MODE=true` stops every outbound connection of the application, whatever the other settings say. People sign in
+with local accounts, the suite features are off, and administrators see a badge and a notice. The settings that are
+ignored are listed by name in the log at start. The database connection is not affected.
+
+If no administrator has a password, because everyone has used single sign-on, the first-run setup page opens again. It
+gives the person with that email address a password and the administrator's role, so turn the mode on and set the password
+while nobody else can reach the application.
+
+The application always runs on a server and is used with a browser, so there is no separate headless mode.
 
 ## Privacy
 
@@ -153,6 +206,8 @@ addresses, and passwords are stored only as hashes.
 - A person downloads their own data under **My account**; an administrator can export it for them under **Users**, which
   the audit log records.
 - Closing an account ends its sessions and keeps the records.
+- A sign-in through single sign-on stores the provider's identifier of the person. The provider's tokens stay in the
+  server's memory until the person signs out.
 - **There is no automatic deletion yet.** Decide how long you keep the records, and check what the law requires of
   working-time records in your country.
 
@@ -175,6 +230,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). The application is ASP.NET Core and Blaz
 
 - `src/Timesheet.Core`: weeks, durations, time zones and intervals, without other dependencies
 - `src/Timesheet/Work`: the rules and permissions
+- `src/Timesheet/Suite`: single sign-on, isolated mode and the suite endpoints
 - `src/Timesheet/Data`: the database, its migrations and the constraints that also hold outside the application
 - `src/Timesheet/Components`: the pages
 

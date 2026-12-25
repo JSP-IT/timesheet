@@ -145,6 +145,7 @@ public class TimesheetDbContext(DbContextOptions options) : DbContext(options)
             settings.Property(s => s.Id).ValueGeneratedNever();
             settings.Property(s => s.OrganizationName).HasMaxLength(150);
             settings.Property(s => s.TimeZoneId).HasMaxLength(64);
+            settings.Property(s => s.LastImportId).HasMaxLength(Domain.Settings.ImportIdMaxLength);
             settings.HasData(new Settings { Id = 1 });
         });
     }

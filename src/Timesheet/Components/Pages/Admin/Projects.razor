@@ -1,6 +1,7 @@
 @page "/admin/projects"
 @inherits WorkPage
 @inject AdminService Admin
+@inject SuiteDirectory Directory
 
 <PageTitle>@T["nav.projects"] – @T["app.name"]</PageTitle>
 <div class="page-head"><h1>@T["nav.projects"]</h1></div>
@@ -28,6 +29,39 @@
                 <span class="hint">@T["admin.customer_hint"]</span>
             </div>
         </div>
+        @if (Directory.Enabled)
+        {
+            <div class="field">
+                <label for="p-find">@T["directory.find"]</label>
+                <div class="form-actions">
+                    <input id="p-find" type="search" class="input" maxlength="@SuiteDirectory.MaxQuery" @bind="query" />
+                    <button id="p-search" type="button" class="btn btn-secondary" @onclick="FindAsync">@T["directory.search"]</button>
+                </div>
+                <div role="status">
+                    @if (found?.Problem is { } problem)
+                    {
+                        <p class="hint">@T[problem]</p>
+                    }
+                    else if (found is { Customers.Count: 0 })
+                    {
+                        <p class="hint">@T["directory.none"]</p>
+                    }
+                    else if (found is not null)
+                    {
+                        <p class="hint">@T["directory.found_in", found.Customers[0].SourceName]</p>
+                    }
+                </div>
+                @if (found is { Customers.Count: > 0 })
+                {
+                    <div class="form-actions" id="p-found">
+                        @foreach (var customer in found.Customers)
+                        {
+                            <button type="button" class="btn btn-ghost btn-sm" @onclick="() => Pick(customer)">@customer.Name@(customer.BusinessId.Length > 0 ? $" ({customer.BusinessId})" : "")</button>
+                        }
+                    </div>
+                }
+            </div>
+        }
         <label class="check"><input id="p-billable" type="checkbox" @bind="form.BillableByDefault" /> <span>@T["admin.billable_default"]</span></label>
         <label class="check"><input type="checkbox" @bind="form.IsActive" /> <span>@T["admin.active"]</span></label>
         <div class="form-actions">
@@ -45,7 +79,13 @@
                 @foreach (var project in projects)
                 {
                     <tr>
-                        <td>@(project.Customer?.Name ?? "–")</td>
+                        <td>
+                            @(project.Customer?.Name ?? "–")
+                            @if (project.Customer is { SourceUrl: { } source, SourceName: { } sourceName })
+                            {
+                                <a class="small" href="@source">@sourceName</a>
+                            }
+                        </td>
                         <td>@project.Name</td>
                         <td>@project.Code</td>
                         <td>@T[project.BillableByDefault ? "app.yes" : "app.no"]</td>
@@ -63,10 +103,16 @@
     private List<Project> projects = [];
     private ProjectForm form = new();
     private int? id;
+    private string query = "";
+    private DirectoryResult? found;
 
     protected override Task OnInitializedAsync() => TryAsync(async _ => projects = await Admin.ProjectsAsync(openOnly: false));
 
-    private void Clear() => (id, form) = (null, new());
+    private void Clear() => (id, form, query, found) = (null, new(), "", null);
+
+    private async Task FindAsync() => found = await Directory.SearchAsync((await AuthState).User, query, Text.CurrentLanguage);
+
+    private void Pick(DirectoryCustomer customer) => (form.CustomerName, form.CustomerSource, found) = (customer.Name, customer, null);
 
     private void Edit(Project project) => (id, form) = (project.Id, new()
     {

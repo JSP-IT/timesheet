@@ -9,6 +9,7 @@ BSD-2-Clause, BSD-3-Clause, PostgreSQL, ISC and MS-PL.
 | Package | Licence |
 | --- | --- |
 | .NET and ASP.NET Core 10 | MIT |
+| Microsoft.AspNetCore.Authentication.OpenIdConnect and .JwtBearer, with Microsoft.IdentityModel | MIT |
 | Microsoft.EntityFrameworkCore.Sqlite | MIT; SQLitePCLRaw is Apache-2.0, and SQLite itself is in the public domain |
 | Npgsql.EntityFrameworkCore.PostgreSQL and Npgsql | PostgreSQL |
 | PDFsharp-MigraDoc 6.2.4 | MIT. **6.5.0 and later are AGPL-3.0-only and must not be used.** |
