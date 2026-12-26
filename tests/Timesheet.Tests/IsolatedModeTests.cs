@@ -88,9 +88,10 @@ public sealed class IsolatedModeTests
     }
 
     [Fact]
-    public async Task Without_an_administrator_who_can_sign_in_the_setup_page_gives_one_a_password()
+    public async Task Without_an_administrator_who_can_sign_in_the_setup_page_gives_one_a_password_with_the_code_from_the_log()
     {
-        await using var app = await WebApp.StartAsync(settings: Everything());
+        var log = new Lines();
+        await using var app = await WebApp.StartAsync(settings: Everything(), services: services => services.AddLogging(l => l.AddProvider(log)));
         User ada;
         await using (var db = await app.DbAsync())
         {
@@ -100,16 +101,24 @@ public sealed class IsolatedModeTests
         }
         var client = app.Client();
         Assert.Equal("/setup", (await client.GetAsync("/login")).Headers.Location!.PathAndQuery);
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        var code = Assert.Single(log.All, l => l.Contains("setup page", StringComparison.Ordinal)).Split(' ')[^1];
+        Assert.Equal(16, code.Length);
+        var page = await client.GetStringAsync("/setup");
+        Assert.Contains("Input.Code", page, StringComparison.Ordinal);
+        Assert.DoesNotContain(code, page, StringComparison.Ordinal);
+
+        foreach (var wrong in new[] { "", "wrong", code.ToUpperInvariant() + "x" })
         {
-            ["_handler"] = "setup",
-            ["__RequestVerificationToken"] = await WebApp.TokenAsync(client, "/setup"),
-            ["Input.Name"] = "Somebody",
-            ["Input.Email"] = "ADA@example.com",
-            ["Input.Password"] = WebApp.Password,
-            ["Input.Repeat"] = WebApp.Password,
-        });
-        Assert.Equal(HttpStatusCode.Redirect, (await client.PostAsync("/setup", form)).StatusCode);
+            var refused = await SetUpAsync(client, wrong);
+            Assert.Equal(HttpStatusCode.OK, refused.StatusCode);
+            Assert.Contains("The code is not correct", await refused.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        }
+        await using (var db = await app.DbAsync())
+        {
+            Assert.False((await db.Users.SingleAsync()).HasPassword);
+        }
+
+        Assert.Equal(HttpStatusCode.Redirect, (await SetUpAsync(client, code)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/admin/users")).StatusCode);
         await using (var db = await app.DbAsync())
         {
@@ -119,6 +128,35 @@ public sealed class IsolatedModeTests
         }
         // Now there is an administrator, so the page is closed.
         Assert.Equal("/login", (await app.Client().GetAsync("/setup")).Headers.Location!.PathAndQuery);
+    }
+
+    [Fact]
+    public async Task The_first_setup_of_an_empty_app_needs_no_code()
+    {
+        var log = new Lines();
+        await using var app = await WebApp.StartAsync(settings: Everything(), services: services => services.AddLogging(l => l.AddProvider(log)));
+        var client = app.Client();
+        Assert.DoesNotContain("Input.Code", await client.GetStringAsync("/setup"), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Redirect, (await SetUpAsync(client, code: null)).StatusCode);
+        Assert.DoesNotContain(log.All, l => l.Contains("setup page", StringComparison.Ordinal));
+    }
+
+    private static async Task<HttpResponseMessage> SetUpAsync(HttpClient client, string? code)
+    {
+        var fields = new Dictionary<string, string>
+        {
+            ["_handler"] = "setup",
+            ["__RequestVerificationToken"] = await WebApp.TokenAsync(client, "/setup"),
+            ["Input.Name"] = "Somebody",
+            ["Input.Email"] = "ADA@example.com",
+            ["Input.Password"] = WebApp.Password,
+        };
+        if (code is not null)
+        {
+            fields["Input.Code"] = code;
+        }
+        using var form = new FormUrlEncodedContent(fields);
+        return await client.PostAsync("/setup", form);
     }
 
     private sealed class Lines : ILoggerProvider, ILogger

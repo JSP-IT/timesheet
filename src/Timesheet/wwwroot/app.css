@@ -164,6 +164,7 @@ a:hover { text-decoration: underline; }
 .menu { position: relative; }
 .menu > summary { list-style: none; cursor: pointer; color: #fff; padding: 0.45rem 0.8rem; border-radius: 0.5rem; font-weight: 550; white-space: nowrap; }
 .menu > summary::-webkit-details-marker { display: none; }
+.menu-name { display: inline-block; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .menu > summary::after { content: " ▾"; font-size: 0.75rem; }
 .menu > summary:hover { background: rgb(255 255 255 / 0.1); }
 .menu-list { position: absolute; right: 0; top: calc(100% + 0.35rem); min-width: 14rem; background: var(--surface); color: var(--ink); border-radius: 0.6rem; box-shadow: var(--shadow-lg); padding: 0.4rem; z-index: 50; }
@@ -177,9 +178,11 @@ a:hover { text-decoration: underline; }
 .lang-light { border-color: var(--line-2); }
 .lang-light button { color: var(--ink-2); }
 .lang-light button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-.suite-link { color: var(--topbar-text); font-size: 0.85rem; font-weight: 550; white-space: nowrap; }
-.suite-link:hover { color: #fff; }
-/* The suite bar: the bell next to the link back to the dashboard, and the dashboard's messages under the top bar. */
+/* The link back to the suite, first in the top bar. On a phone the text is short. */
+.suite-link { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; color: var(--topbar-text); font-size: 0.85rem; font-weight: 550; white-space: nowrap; }
+.suite-link:hover, .suite-link:focus-visible { color: #fff; text-decoration: underline; }
+.suite-link-short { display: none; }
+/* The suite bar: the bell in the top bar, and the dashboard's messages under the top bar. */
 .suite-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 0.5rem; color: var(--topbar-text); }
 .suite-bell:hover { background: rgb(255 255 255 / 0.1); color: #fff; text-decoration: none; }
 .suite-bell svg { width: 1.25rem; height: 1.25rem; fill: currentColor; }
@@ -191,7 +194,8 @@ a:hover { text-decoration: underline; }
 main:focus { outline: none; }
 .mobile-nav { display: none; }
 
-@media (max-width: 60rem) {
+/* An administrator's menus in Finnish, with the link to the suite and a long name, need about 75rem. */
+@media (max-width: 78rem) {
     .topbar-inner { flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 1rem; }
     .nav { display: none; }
     .mobile-nav { display: block; width: 100%; }
@@ -203,6 +207,13 @@ main:focus { outline: none; }
     .mobile-nav button { background: none; border: 0; color: var(--topbar-text); font: inherit; text-align: left; padding: 0.55rem 0.5rem; cursor: pointer; width: 100%; }
     /* On small screens the account and administration menus are part of the main menu. */
     .nav-right .menu { display: none; }
+}
+@media (max-width: 40rem) {
+    .topbar-inner { padding: 0.5rem 0.75rem; }
+    .suite-link-long { display: none; }
+    .suite-link-short { display: inline; }
+    .suite-link + .brand img { width: 1.5rem; height: 1.5rem; }
+    .nav-right { gap: 0.5rem; }
 }
 
 /* Page */

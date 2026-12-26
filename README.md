@@ -22,14 +22,14 @@ By JSP-IT Solutions.
 
 - [Features](#features)
 - [Quick start](#quick-start)
+- [Operating Modes and Deployment Options](#operating-modes-and-deployment-options)
+- [Integrations with other JSP-IT applications](#integrations-with-other-jsp-it-applications)
 - [How a week works](#how-a-week-works)
 - [Roles](#roles)
 - [Time zones and daylight saving](#time-zones-and-daylight-saving)
 - [Reports](#reports)
 - [Configuration](#configuration)
 - [Single sign-on](#single-sign-on)
-- [JSP-IT Business Suite](#jsp-it-business-suite)
-- [Isolated mode](#isolated-mode)
 - [Privacy](#privacy)
 - [Backup and restore](#backup-and-restore)
 - [Development](#development)
@@ -140,6 +140,117 @@ Sign in as
 `admin@example.com`, `supervisor@example.com` or `employee@example.com` with the password `sample-password`. The
 password is public, so never use the sample data for real work.
 
+## Operating Modes and Deployment Options
+
+JSP-Timesheet works on its own, without JSP-IT Business Suite or any other service: one server with its own accounts,
+and a browser for everyone. That is the default.
+
+| Mode | Support | In this app |
+| --- | --- | --- |
+| Standalone | Supported | The default: accounts and passwords of its own, SQLite in the same container or folder. |
+| Server | Supported | Always a server, with Docker, the ready-made image or a package for Linux, Windows or macOS. PostgreSQL is optional. |
+| Local | Not applicable | Submitting and approving weeks happens between people, so the records are on a server and never only in one browser. |
+| Offline | Not supported | The pages need a connection to the application's server all the time. The internet is not needed. |
+| Isolated | Supported | `ISOLATED_MODE=true` stops every outbound connection. See [Isolated mode](#isolated-mode). |
+| Headless | Not supported | Everything is done in the browser, and a command-line tool would save no step. A week can be exported as CSV or PDF. |
+| Suite-integrated | Supported | Single sign-on, the dashboard's figures, day and notifications, and customers from another app. JSP-IT Business Suite 0.16.0 or later. |
+
+| | |
+| --- | --- |
+| Needs a server | Yes, one of your own. A computer in the office network is enough. |
+| Internet | Not needed in use, when the single sign-on provider is inside the organisation or not used |
+| Local network | From the browsers to the server; with PostgreSQL, from the server to the database |
+| Sign-in | Own accounts with passwords; [single sign-on](#single-sign-on) next to them or instead of them |
+| Where the data is | In the server's SQLite file, or in PostgreSQL |
+| Data this app owns | Time entries, weeks and their approvals, projects, teams, and its own list of customers |
+| Synchronization | None. A customer found in another app is copied once, and later changes in either app stay there. |
+| Backup and restore | See [Backup and restore](#backup-and-restore) |
+
+### Isolated mode
+
+`ISOLATED_MODE=true` stops every outbound connection of the application, whatever the other settings say. People sign in
+with local accounts, the suite features are off, and administrators see a badge and a notice. The settings that are
+ignored are listed by name in the log at start. The database connection is not affected.
+
+If no administrator has a password, because everyone has used single sign-on, the first-run setup page opens again. It
+gives the person with that email address a password and the administrator's role. From the next release it asks for a
+code that is in the server's log and changes at every start:
+
+```bash
+docker compose logs app | grep "setup page"
+```
+
+Versions 0.1.0 and 0.1.1 do not ask for a code, so with them turn the mode on and set the password while nobody else can
+reach the application.
+
+### When something is not available
+
+- **The application's server**: the pages stop working until it answers. A timer that was running goes on, because the
+  server counts from its start time.
+- **The internet**: no effect on the application itself.
+- **The single sign-on provider**: signing in through it is not possible. People who are signed in go on, and passwords
+  work if they are on.
+- **The suite's dashboard**: the bell and the administrators' messages are not shown. Everything else works.
+- **The app whose customers are searched**: the search says that it does not answer, and you can type the customer.
+- **In isolated mode**: no single sign-on, no customer search and no suite features. The dashboard shows JSP-Timesheet as
+  not reachable.
+
+### Examples
+
+- **A small company on one computer**: `docker compose up -d` as in [Quick start](#quick-start). It listens only on that
+  computer until you put a reverse proxy with HTTPS in front of it.
+- **In the suite**: `OIDC_ISSUER`, `PUBLIC_URL`, `SUITE_URL` and `SUITE_DIRECTORY_URL`; the suite's Compose file sets
+  them for you.
+- **In a closed network**: load the image from a file, tag it `timesheet:local`, and start with `ISOLATED_MODE=true docker compose up -d --no-build`.
+
+How the modes work in the whole suite:
+[operating modes](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/operating-modes.md).
+
+## Integrations with other JSP-IT applications
+
+Every integration is optional and off until its setting is given.
+
+| Application | Integration | Data exchanged | Requirements |
+| --- | --- | --- | --- |
+| JSP-IT Business Suite | Dashboard, from this app | The person's hours, weeks to submit or approve, the day, the agenda and notifications | Suite 0.16.0 or later, single sign-on |
+| JSP-IT Business Suite | Example data, export and import, both ways | The organisation's records as one file, for administrators | The same |
+| JSP-IT Business Suite | Bell and messages, to this app | What the dashboard shows in every app | `SUITE_URL` |
+| Quotation Calculator | Customers, to this app | Name, business ID and a link | `SUITE_DIRECTORY_URL`, single sign-on, a role in Quotation Calculator |
+| Contract Reminder | Partners, to this app | Name, business ID and a link | The same; one of the two apps at a time |
+
+**Example of the dashboard**: a supervisor sees "Weeks to approve: 3" on the suite's start page and opens the list from it.
+
+**Example of the customers**: an administrator adds a project for a customer who has had a quotation. They search the name
+on the projects page and pick it, and the business ID comes with it.
+
+**Example of Today**: a week that you have not submitted stays under *Overdue or waiting* on the dashboard until you
+submit it, and a supervisor sees each week that waits for approval there, also on the days after it came. From the next
+release.
+
+There is no connection to JSP-StaffManager: people, teams and absences are kept separately in both. Your own weeks that
+have not been submitted are also in the agenda that Business Calendar and Meeting Minutes read, from the next release,
+when this app's address is in their `SUITE_AGENDA_URLS`.
+
+### JSP-IT Business Suite
+
+With [single sign-on](#single-sign-on), the application can be a part of
+[JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). [docs/api.md](docs/api.md) describes the endpoints.
+
+| Variable | Meaning |
+| --- | --- |
+| `SUITE_URL` | The dashboard's address. Adds a link to it, the bell and the administrators' messages. |
+| `SUITE_INTERNAL_URL` | The dashboard's address for calls from the server, when it is another one. |
+| `SUITE_DIRECTORY_URL` | The address of Quotation Calculator or Contract Reminder for calls from the server. Its customers can then be searched for a project. |
+
+- **Sign-in and roles**: every call has the person's own access token, so the other app shows only what the person may
+  see. Searching customers needs the administrator's role here.
+- **Who owns the data**: JSP-Timesheet owns the hours and their approvals. The customer belongs to the app it was found
+  in; here is only a copy of the name, the business ID and the link.
+- **When the other side is away or isolated**: see [When something is not available](#when-something-is-not-available).
+
+How the apps of the suite work together:
+[app connections](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/app-connections.md).
+
 ## How a week works
 
 | Status | Who can do what |
@@ -220,30 +331,13 @@ have them in `resource_access.timesheet.roles`.
 - The role is updated at every sign-in, and the audit log records a change.
 - An existing account is linked by its email address, only if the provider has verified the address.
 - Teams, and who approves for them, are managed in the application.
-
-## JSP-IT Business Suite
-
-With single sign-on, the application can be a part of
-[JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). The dashboard then shows the person's hours, weeks
-to submit or approve, and notifications. [docs/api.md](docs/api.md) describes the endpoints.
-
-| Variable | Meaning |
-| --- | --- |
-| `SUITE_URL` | The dashboard's address. Adds a link to it, the bell and the administrators' messages. |
-| `SUITE_INTERNAL_URL` | The dashboard's address for calls from the server, when it is another one. |
-| `SUITE_DIRECTORY_URL` | The address of Quotation Calculator or Contract Reminder for calls from the server. Its customers can then be searched for a project. |
-
-## Isolated mode
-
-`ISOLATED_MODE=true` stops every outbound connection of the application, whatever the other settings say. People sign in
-with local accounts, the suite features are off, and administrators see a badge and a notice. The settings that are
-ignored are listed by name in the log at start. The database connection is not affected.
-
-If no administrator has a password, because everyone has used single sign-on, the first-run setup page opens again. It
-gives the person with that email address a password and the administrator's role, so turn the mode on and set the password
-while nobody else can reach the application.
-
-The application always runs on a server and is used with a browser, so there is no separate headless mode.
+- Signing out elsewhere ends the application's session too: OpenID Connect Back-Channel Logout. Set the client's
+  back-channel logout URL at the provider to `/auth/oidc/backchannel-logout` at an address of the application that the
+  provider reaches, for example `http://timesheet:8080/auth/oidc/backchannel-logout`, and have the session id (`sid`) sent
+  with it. When the person signs out, or an administrator ends their session at the provider, the application refuses the
+  cookies of that session at once, and a page that is open ends within a minute. Other browsers and password sessions go
+  on. The application remembers an ended session for at least 30 days and at least as long as its cookies live. If it does not answer
+  when the provider calls, its session lasts until it expires. Without single sign-on the address answers 404.
 
 ## Privacy
 
@@ -253,7 +347,8 @@ addresses, and passwords are stored only as hashes.
 - A person downloads their own data under **My account**; an administrator can export it for them under **Users**, which
   the audit log records.
 - Closing an account ends its sessions and keeps the records.
-- A sign-in through single sign-on stores the provider's identifier of the person. The provider's tokens stay in the
+- A sign-in through single sign-on stores the provider's identifier of the person. After a sign-out at the provider the
+  application keeps the identifier of the ended session, or of the person, for at least 30 days. The provider's tokens stay in the
   server's memory until the person signs out.
 - **There is no automatic deletion yet.** Decide how long you keep the records, and check what the law requires of
   working-time records in your country.

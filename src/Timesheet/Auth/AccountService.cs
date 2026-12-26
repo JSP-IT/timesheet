@@ -1,8 +1,10 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Timesheet.Data;
 using Timesheet.Domain;
@@ -36,8 +38,23 @@ public enum SsoLinkOutcome
 
 public sealed record SsoLinkResult(SsoLinkOutcome Outcome, User? User);
 
+/// <summary>Whether the page that creates the first administrator is open.</summary>
+public enum SetupState
+{
+    Closed,
+
+    /// <summary>There are no users, so there is nothing to protect yet.</summary>
+    First,
+
+    /// <summary>In isolated mode, when people exist but no administrator can sign in with a password. Needs the code from the log.</summary>
+    WithCode,
+}
+
+/// <summary>The administrator that was created. Without one, the page is closed or the code was wrong.</summary>
+public sealed record SetupResult(User? User, bool WrongCode = false);
+
 /// <summary>Passwords, sign-in with lockout, and the claims of the sign-in cookie.</summary>
-public sealed class AccountService(IDbContextFactory<TimesheetDbContext> dbFactory, TimeProvider time)
+public sealed partial class AccountService(IDbContextFactory<TimesheetDbContext> dbFactory, TimeProvider time, ILogger<AccountService> logger)
 {
     public const int MinPasswordLength = 10;
     public const int MaxPasswordLength = 200;
@@ -48,6 +65,10 @@ public sealed class AccountService(IDbContextFactory<TimesheetDbContext> dbFacto
     public const string LocaleClaim = "ts:locale";
 
     private static readonly PasswordHasher<User> Hasher = new();
+
+    // New at every start and only in the log, so that the person who sets a password is one who runs the server.
+    private readonly string setupCode = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(12));
+    private int setupCodeLogged;
 
     // Verifying against a fixed hash for unknown emails takes as long as for real accounts.
     private static readonly string DummyHash = Hasher.HashPassword(new User { Name = "", Email = "" }, "not-a-real-password");
@@ -137,7 +158,7 @@ public sealed class AccountService(IDbContextFactory<TimesheetDbContext> dbFacto
         var stamp = principal.FindFirstValue(StampClaim);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct);
-        return user is { IsActive: true } && user.SecurityStamp == stamp ? user : null;
+        return user is { IsActive: true } && user.SecurityStamp == stamp && !await Suite.BackchannelLogout.HasEndedAsync(db, principal, ct) ? user : null;
     }
 
     public async Task<User?> GetAsync(int id, CancellationToken ct = default)
@@ -148,25 +169,39 @@ public sealed class AccountService(IDbContextFactory<TimesheetDbContext> dbFacto
 
     /// <summary>
     /// Whether the page that creates the first administrator is open: when there are no users, and in isolated mode also
-    /// when no administrator can sign in with a password, because then nobody could give one.
+    /// when no administrator can sign in with a password, because then nobody could give one. The code that the page then
+    /// asks for is written to the log.
     /// </summary>
-    public async Task<bool> NeedsSetupAsync(bool isolated, CancellationToken ct = default)
+    public async Task<SetupState> SetupStateAsync(bool isolated, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        return await NeedsSetupAsync(db, isolated, ct);
+        var state = await SetupStateAsync(db, isolated, ct);
+        if (state == SetupState.WithCode && Interlocked.Exchange(ref setupCodeLogged, 1) == 0)
+        {
+            LogSetupCode(logger, setupCode);
+        }
+        return state;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No administrator can sign in with a password. The setup page gives one a password with this code, which changes at every start: {Code}")]
+    private static partial void LogSetupCode(ILogger logger, string code);
 
     /// <summary>
     /// Creates the first administrator, or in isolated mode gives an existing person from single sign-on a password and
-    /// the role. Returns null when the page is not open any more.
+    /// the role. The code is needed only for <see cref="SetupState.WithCode"/>.
     /// </summary>
-    public async Task<User?> CreateFirstAdminAsync(string name, string email, string password, string locale, bool isolated, CancellationToken ct = default)
+    public async Task<SetupResult> CreateFirstAdminAsync(string name, string email, string password, string? code, string locale, bool isolated, CancellationToken ct = default)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (!await NeedsSetupAsync(db, isolated, ct))
+        var state = await SetupStateAsync(db, isolated, ct);
+        if (state == SetupState.Closed)
         {
-            return null;
+            return new SetupResult(null);
+        }
+        if (state == SetupState.WithCode && !SameCode(code, setupCode))
+        {
+            return new SetupResult(null, WrongCode: true);
         }
         email = NormalizeEmail(email);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email && !u.IsDemo, ct);
@@ -181,13 +216,23 @@ public sealed class AccountService(IDbContextFactory<TimesheetDbContext> dbFacto
         Audit.Add(db, Actor.For(user), time.GetUtcNow().UtcDateTime, "user.setup", user.Id, "user:" + user.Id, "role:" + user.Role);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return user;
+        return new SetupResult(user);
     }
 
-    private static async Task<bool> NeedsSetupAsync(TimesheetDbContext db, bool isolated, CancellationToken ct) =>
-        isolated
-            ? !await db.Users.AnyAsync(u => u.Role == UserRole.Admin && u.IsActive && u.PasswordHash != "", ct)
-            : !await db.Users.AnyAsync(ct);
+    private static async Task<SetupState> SetupStateAsync(TimesheetDbContext db, bool isolated, CancellationToken ct)
+    {
+        if (!await db.Users.AnyAsync(ct))
+        {
+            return SetupState.First;
+        }
+        return isolated && !await db.Users.AnyAsync(u => u.Role == UserRole.Admin && u.IsActive && u.PasswordHash != "", ct)
+            ? SetupState.WithCode
+            : SetupState.Closed;
+    }
+
+    /// <summary>Compares in the same time whatever the difference is.</summary>
+    private static bool SameCode(string? given, string expected) =>
+        CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.UTF8.GetBytes(given?.Trim() ?? "")), SHA256.HashData(Encoding.UTF8.GetBytes(expected)));
 
     /// <summary>Changes the password if the current one is right. Ends the user's other sessions.</summary>
     public async Task<User?> ChangePasswordAsync(int userId, string current, string next, CancellationToken ct = default)

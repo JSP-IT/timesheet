@@ -63,6 +63,7 @@ var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefa
     options.Events.OnValidatePrincipal = async context =>
     {
         var accounts = context.HttpContext.RequestServices.GetRequiredService<AccountService>();
+        BackchannelLogout.NameSession(context.Principal, context.Properties);
         if (context.Principal is null || await accounts.ValidateAsync(context.Principal, context.HttpContext.RequestAborted) is null)
         {
             context.HttpContext.RequestServices.GetRequiredService<SuiteTokenStore>().Remove(context.Principal);
@@ -131,6 +132,12 @@ await using (var db = await app.Services.GetRequiredService<IDbContextFactory<Ti
 if (config.GetValue("Seed:SampleData", false))
 {
     await SampleData.AddAsync(app.Services, Text.Normalize(config["App:DefaultLanguage"] ?? "fi"));
+}
+
+if (suite.Isolated)
+{
+    // Writes the code for the setup page to the log when no administrator can sign in with a password.
+    await app.Services.GetRequiredService<AccountService>().SetupStateAsync(isolated: true);
 }
 
 app.UseForwardedHeaders();

@@ -786,6 +786,7 @@ public sealed class SingleSignOnWithPasswordsTests
             Assert.True(response.StatusCode == HttpStatusCode.NotFound, $"{url}: {response.StatusCode}");
             Assert.True(!url.StartsWith("/api", StringComparison.Ordinal) || (await response.Content.ReadAsStringAsync()).Length == 0, url);
         }
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync(BackchannelLogout.Path, null)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/suite-bar")).StatusCode);
         var login = await client.GetAsync("/login");
         var html = await login.Content.ReadAsStringAsync();

@@ -90,23 +90,105 @@ public sealed class SuiteReaderTests : IAsyncLifetime
         await app.Weeks.SubmitAsync(eero, Week.AddWeeks(-1), 0);
         Assert.Empty(await FeedAsync(eero));
         var submitted = Assert.Single(await FeedAsync(sanna));
-        Assert.Equal(("activity", "2027-02-10T13:00:00+02:00", false, "Eero submitted week 5 for approval", "warning", $"{Url}/people/{eero.UserId}/2027-W05"),
-            (submitted.Kind, submitted.Time, submitted.AllDay, submitted.Title, submitted.Tone, submitted.Url));
+        // It waits for her until she decides, so it is not something that only happened.
+        Assert.Equal(("agenda", "2027-02-10T00:00:00+02:00", true, "Eero: week 5 waits for your approval", "warning", $"{Url}/people/{eero.UserId}/2027-W05", true),
+            (submitted.Kind, submitted.Time, submitted.AllDay, submitted.Title, submitted.Tone, submitted.Url, submitted.Mine));
 
         // 22:30 UTC is already the next day in Helsinki, but not in London.
         app.Time.Now = new(2027, 2, 10, 22, 30, 0, TimeSpan.Zero);
         await app.Weeks.ReturnAsync(sanna, eero.UserId, Week.AddWeeks(-1), 1, "Friday is missing.");
         Assert.Empty(await FeedAsync(eero));
         var returned = Assert.Single(await FeedAsync(eero, Today.AddDays(1)));
-        Assert.Equal(("2027-02-11T00:30:00+02:00", "Week 5 was returned for correction", "Sanna: Friday is missing.", "warning", Url + "/week/2027-W05"),
-            (returned.Time, returned.Title, returned.Detail, returned.Tone, returned.Url));
-        Assert.Equal(["2027-02-10T22:30:00+00:00"], (await FeedAsync(eero, zone: "Europe/London")).Select(i => i.Time));
-        Assert.Equal("neutral", Assert.Single(await FeedAsync(sanna)).Tone);
+        Assert.Equal(("submit:2027-w05", "2027-02-11T00:00:00+02:00", "Week 5 was returned for correction", "1 Feb 2027 – 7 Feb 2027", "warning", Url + "/week/2027-W05", true),
+            (returned.Id, returned.Time, returned.Title, returned.Detail, returned.Tone, returned.Url, returned.Mine));
+        Assert.Equal(["2027-02-10T00:00:00+00:00"], (await FeedAsync(eero, zone: "Europe/London")).Select(i => i.Time));
+        // What she has decided on is over, and no longer hers.
+        var over = Assert.Single(await FeedAsync(sanna));
+        Assert.Equal(("activity", "2027-02-10T13:00:00+02:00", "Eero submitted week 5 for approval", "neutral", false), (over.Kind, over.Time, over.Title, over.Tone, over.Mine));
+
+        // Submitted again and approved: the return is history, and the approval is good news.
+        app.Time.Now = new(2027, 2, 11, 8, 0, 0, TimeSpan.Zero);
+        await app.Weeks.SubmitAsync(eero, Week.AddWeeks(-1), 2);
+        await app.Weeks.ApproveAsync(sanna, eero.UserId, Week.AddWeeks(-1), 3);
+        Assert.Equal([("Week 5 was returned for correction", "neutral", true), ("Week 5 was approved", "good", true)],
+            (await FeedAsync(eero, Today.AddDays(1))).Select(i => (i.Title, i.Tone, i.Mine)));
 
         // Nothing from the future, and nothing of people the caller cannot open.
         app.Time.Now = StartTime;
         Assert.Empty(await FeedAsync(sanna));
         Assert.Empty(await FeedAsync(await app.PersonAsync("Sami", UserRole.Supervisor)));
+    }
+
+    private async Task<List<FeedItem>> AgendaAsync(Actor actor, bool all = true, string language = "en", string zone = "Europe/Helsinki") =>
+        await reader.AgendaAsync(await CallerAsync(actor, language), Today.AddDays(-84), Today.AddDays(7), app.Clocks.In(TimeZoneInfo.FindSystemTimeZoneById(zone)), all, default);
+
+    [Fact]
+    public async Task An_unsent_week_waits_from_the_monday_after_it_until_it_is_submitted()
+    {
+        await app.Entries.CreateAsync(eero, For(60, Today.AddDays(-7)));
+        await app.Entries.CreateAsync(eero, For(60));
+        // Sunday: the week goes on, and nothing waits.
+        app.Time.Now = new(2027, 2, 7, 12, 0, 0, TimeSpan.Zero);
+        Assert.Empty(await AgendaAsync(eero));
+        app.Time.Now = new(2027, 2, 8, 6, 0, 0, TimeSpan.Zero);
+        Assert.Equal("warning", Assert.Single(await FeedAsync(eero, new(2027, 2, 8))).Tone);
+        app.Time.Now = StartTime;
+        var late = Assert.Single(await AgendaAsync(eero, language: "fi"));
+        Assert.Equal(new FeedItem("submit:2027-w05", "agenda", "2027-02-08T00:00:00+02:00", true, "Viikko 5 on lähettämättä", "1.2.2027 – 7.2.2027", "danger", Url + "/week/2027-W05", true), late);
+
+        await app.Weeks.SubmitAsync(eero, Week.AddWeeks(-1), 0);
+        Assert.Empty(await AgendaAsync(eero));
+        // Now it waits for the supervisor, on the day it came, also on the days after.
+        app.Time.Now = StartTime.AddDays(3);
+        var pending = Assert.Single(await reader.AgendaAsync(await CallerAsync(sanna, "fi"), Today, Today.AddDays(3), app.Clocks.In(TimeZoneInfo.FindSystemTimeZoneById("Europe/Helsinki")), true, default));
+        Assert.Equal(new FeedItem($"approve:{eero.UserId}:2027-w05", "agenda", "2027-02-10T00:00:00+02:00", true, "Eero: viikko 5 odottaa hyväksyntääsi", "1:00", "warning", $"{Url}/people/{eero.UserId}/2027-W05", true), pending);
+        await app.Weeks.ApproveAsync(sanna, eero.UserId, Week.AddWeeks(-1), 1);
+        Assert.Empty(await AgendaAsync(sanna));
+    }
+
+    [Theory]
+    [InlineData(UserRole.Employee, 0)]
+    [InlineData(UserRole.Supervisor, 2)]
+    [InlineData(UserRole.Admin, 3)]
+    public async Task The_numbers_of_every_role_are_those_of_the_agenda_and_of_the_pages(UserRole role, int toApprove)
+    {
+        var me = await app.PersonAsync("Me", role);
+        var other = await app.PersonAsync("Other");
+        // Leading a team without the role gives nothing.
+        await app.TeamAsync("South", me, eero, sanna);
+        foreach (var person in new[] { me, eero, sanna, other })
+        {
+            await app.Entries.CreateAsync(person, For(60, Today.AddDays(-7)));
+            await app.Entries.CreateAsync(person, For(60, Today.AddDays(-14)));
+            await app.Entries.CreateAsync(person, For(60));
+        }
+        foreach (var person in new[] { eero, sanna, other })
+        {
+            await app.Weeks.SubmitAsync(person, Week.AddWeeks(-2), 0);
+        }
+        // One of the person's own came back, from the week that goes on.
+        await app.Weeks.SubmitAsync(me, Week, 0);
+        await app.Weeks.ReturnAsync(await app.PersonAsync("Ada", UserRole.Admin), me.UserId, Week, 1, "Too early.");
+
+        var numbers = (await SummaryAsync(me)).ToDictionary(i => i.Id, i => i.Value);
+        var agenda = await AgendaAsync(me);
+        Assert.Equal(3, numbers["weeks_to_submit"]);
+        Assert.Equal(3, agenda.Count(i => i.Id.StartsWith("submit:", StringComparison.Ordinal)));
+        Assert.Equal(["danger", "danger", "warning"], agenda.Where(i => i.Id.StartsWith("submit:", StringComparison.Ordinal)).Select(i => i.Tone));
+        Assert.Equal(toApprove, numbers.GetValueOrDefault("weeks_to_approve"));
+        Assert.Equal(role >= UserRole.Supervisor, numbers.ContainsKey("weeks_to_approve"));
+        Assert.Equal((await app.Weeks.PendingAsync(me)).Select(p => $"approve:{p.UserId}:{p.Week.ToString().ToLowerInvariant()}").Order(),
+            agenda.Where(i => i.Id.StartsWith("approve:", StringComparison.Ordinal)).Select(i => i.Id).Order());
+        Assert.Equal(numbers["weeks_to_submit"] + toApprove, agenda.Count);
+        Assert.All(agenda, i => Assert.True(i.Mine));
+        Assert.Equal(agenda.Select(i => i.Time).Order(StringComparer.Ordinal), agenda.Select(i => i.Time));
+
+        // The day itself has the same items.
+        Assert.Equal(agenda.Where(i => i.Time.StartsWith("2027-02-10", StringComparison.Ordinal)), (await FeedAsync(me)).Where(i => i.Kind == "agenda"));
+
+        // Without the scope only the person's own weeks, and never a week of someone whose time they do not see.
+        Assert.Equal(agenda.Where(i => i.Id.StartsWith("submit:", StringComparison.Ordinal)), await AgendaAsync(me, all: false));
+        Assert.Equal(role == UserRole.Admin, agenda.Exists(i => i.Title.Contains("Other", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -185,6 +267,7 @@ public sealed class SuiteEndpointTests(SsoOnlyFixture fixture) : IClassFixture<S
     [Theory]
     [InlineData("/api/suite/summary", "items")]
     [InlineData("/api/suite/feed?date=2027-02-10&tz=Europe/Helsinki", "items")]
+    [InlineData("/api/suite/agenda?from=2027-02-10&to=2027-02-11&scope=all", "items")]
     [InlineData("/api/suite/notifications?since=2027-01-01T00:00:00Z", "kinds")]
     public async Task An_endpoint_checks_the_token_and_the_role_and_answers_in_both_languages(string url, string list)
     {
@@ -204,7 +287,7 @@ public sealed class SuiteEndpointTests(SsoOnlyFixture fixture) : IClassFixture<S
             Assert.Equal((1, "timesheet"), (body.GetProperty("contract").GetInt32(), body.GetProperty("app").GetString()));
             labels.Add(body.GetProperty(list).ToString());
         }
-        Assert.True(url.Contains("feed", StringComparison.Ordinal) || labels[0] != labels[1]);
+        Assert.True((list == "items" && !url.Contains("summary", StringComparison.Ordinal)) || labels[0] != labels[1]);
 
         // The first request adds the person, but it is not a sign-in.
         await using var db = await fixture.App.DbAsync();
@@ -216,6 +299,12 @@ public sealed class SuiteEndpointTests(SsoOnlyFixture fixture) : IClassFixture<S
     [InlineData("/api/suite/feed?date=10.2.2027")]
     [InlineData("/api/suite/feed?date=2027-02-30")]
     [InlineData("/api/suite/feed?date=2027-02-10&tz=Mars/Olympus")]
+    [InlineData("/api/suite/agenda")]
+    [InlineData("/api/suite/agenda?from=2027-02-10")]
+    [InlineData("/api/suite/agenda?from=2027-02-10&to=2027-02-30")]
+    [InlineData("/api/suite/agenda?from=2027-02-10&to=2027-02-09")]
+    [InlineData("/api/suite/agenda?from=2027-02-10&to=2027-05-14")]
+    [InlineData("/api/suite/agenda?from=2027-02-10&to=2027-02-10&tz=Mars/Olympus")]
     [InlineData("/api/suite/notifications?since=yesterday")]
     public async Task A_bad_parameter_is_refused(string url)
     {
@@ -225,9 +314,17 @@ public sealed class SuiteEndpointTests(SsoOnlyFixture fixture) : IClassFixture<S
     }
 
     [Fact]
-    public async Task The_provider_must_be_reachable_the_first_time_and_there_is_no_agenda()
+    public async Task The_agenda_tells_its_period_and_the_longest_one_is_92_days()
     {
-        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync("/api/suite/agenda?from=2027-02-10&to=2027-02-11", Token("agenda", "employee"))).StatusCode);
+        var response = await GetAsync("/api/suite/agenda?from=2027-02-10&to=2027-05-13&scope=other", Token("agenda", "employee"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(("2027-02-10", "2027-05-13", 0), (body.GetProperty("from").GetString(), body.GetProperty("to").GetString(), body.GetProperty("items").GetArrayLength()));
+    }
+
+    [Fact]
+    public async Task The_provider_must_be_reachable_the_first_time()
+    {
         using var down = new FakeOidcProvider { Unreachable = true };
         await using var app = await WebApp.StartAsync(down, FakeOidcProvider.Settings(localLogin: false));
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/api/suite/summary", UriKind.Relative));
