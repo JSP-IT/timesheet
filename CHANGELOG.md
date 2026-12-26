@@ -22,6 +22,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- The link back to JSP-IT Business Suite is now the first thing in the header at every width. On a phone it is short.
+- The menus go behind one menu button before they would no longer fit, and a long name is cut in the header.
 - The README tells which operating modes there are, what happens when something is not available, and what is exchanged
   with the other apps of the suite.
 

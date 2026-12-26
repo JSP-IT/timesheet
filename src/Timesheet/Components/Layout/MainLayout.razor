@@ -6,6 +6,15 @@
 <a class="skip-link" href="@SkipHref">@T["nav.skip"]</a>
 <header class="topbar">
     <div class="topbar-inner">
+        @if (Suite.SuiteUrl.Length > 0)
+        {
+            @* The name for screen readers is whole also when the text is short. *@
+            <a class="suite-link" href="@(Suite.SuiteUrl + "/")" aria-label="@T["sso.suite_link"]">
+                <span aria-hidden="true">←</span>
+                <span class="suite-link-long">@T["sso.suite_link"]</span>
+                <span class="suite-link-short">@T["sso.suite_link_short"]</span>
+            </a>
+        }
         <a class="brand" href="/">
             <img src="favicon.svg" alt="" />
             <span>@T["app.name"]</span>
@@ -26,7 +35,6 @@
                 <div class="nav-right">
                     @if (Suite.SuiteUrl.Length > 0)
                     {
-                        <a class="suite-link" href="@(Suite.SuiteUrl + "/")">@T["sso.suite_link"]</a>
                         <SectionOutlet SectionName="@SuiteBar.BellSection" />
                     }
                     <LanguageSwitch />
@@ -44,7 +52,7 @@
                         </details>
                     }
                     <details class="menu">
-                        <summary>@context.User.Identity?.Name</summary>
+                        <summary><span class="menu-name">@context.User.Identity?.Name</span></summary>
                         <div class="menu-list">
                             <a href="/account">@T["nav.account"]</a>
                             <form method="post" action="/logout">

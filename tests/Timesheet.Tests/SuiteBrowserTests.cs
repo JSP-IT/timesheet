@@ -48,13 +48,27 @@ public sealed partial class BrowserTests
             await Expect(bell).ToHaveAttributeAsync("href", "http://suite.example.test/notifications");
             var messages = page.GetByRole(AriaRole.Region, new() { Name = "Messages from JSP-IT Business Suite" });
             await Expect(messages).ToContainTextAsync("Service break on <b>Saturday</b>.");
+            // The way back to the dashboard comes first, before the name of the app.
+            var back = page.GetByRole(AriaRole.Link, new() { Name = "JSP-IT Business Suite", Exact = true });
+            await Expect(back).ToHaveAttributeAsync("href", "http://suite.example.test/");
+            await Expect(page.Locator(".topbar-inner > a").First).ToHaveClassAsync("suite-link");
             await Shot(page, "suite-light");
             await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
             await Shot(page, "suite-dark");
+            // The header fits at every width, for an administrator with a long name in the language with the longer texts.
+            await page.GetByRole(AriaRole.Button, new() { Name = "FI", Exact = true }).ClickAsync();
+            await Expect(page.Locator(".suite-bell")).ToBeVisibleAsync();
+            foreach (var width in new[] { 320, 390, 640, 768, 1024, 1152, 1153, 1366, 1920 })
+            {
+                await page.SetViewportSizeAsync(width, 844);
+                await Expect(back).ToBeVisibleAsync();
+                Assert.Equal([], (await page.EvaluateAsync<string[]>(HeaderProblems)).Select(p => $"{width}: {p}"));
+            }
             await page.SetViewportSizeAsync(390, 844);
             await Shot(page, "suite-phone");
-            Assert.True(await page.EvaluateAsync<bool>("document.documentElement.scrollWidth <= window.innerWidth"));
             await page.SetViewportSizeAsync(1280, 900);
+            await page.GetByRole(AriaRole.Button, new() { Name = "EN", Exact = true }).ClickAsync();
+            await Expect(messages).ToContainTextAsync("Service break");
 
             await messages.GetByRole(AriaRole.Button, new() { Name = "Dismiss" }).First.ClickAsync();
             await Expect(messages).Not.ToContainTextAsync("Service break");
@@ -85,6 +99,22 @@ public sealed partial class BrowserTests
         }
     }
 
+    /// <summary>What does not fit: parts of the header outside the screen or on top of each other, and a page wider than the screen.</summary>
+    private const string HeaderProblems = """
+        () => {
+            const parts = [...document.querySelectorAll('.topbar a, .topbar summary, .topbar button, .suite-bell-badge')]
+                .filter(e => e.checkVisibility()).map(e => ({ e, name: e.textContent.trim(), box: e.getBoundingClientRect() }));
+            const found = parts.filter(p => p.box.left < 0 || p.box.right > innerWidth + 1).map(p => `${p.name} is outside`);
+            parts.forEach((a, i) => parts.slice(i + 1).forEach(b => {
+                const wide = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+                const high = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+                if (!a.e.contains(b.e) && wide > 1 && high > 1) found.push(`${a.name} and ${b.name} overlap`);
+            }));
+            if (document.documentElement.scrollWidth > innerWidth) found.push(`the page is ${document.documentElement.scrollWidth} wide`);
+            return found;
+        }
+        """;
+
     /// <summary>The provider's pages for a person who already has a session there: straight back, signing in and out.</summary>
     private static WebApplication ProviderPages(FakeOidcProvider provider)
     {
@@ -94,7 +124,8 @@ public sealed partial class BrowserTests
         var pages = builder.Build();
         pages.MapGet(new Uri(FakeOidcProvider.AuthorizationEndpoint).AbsolutePath, (HttpRequest request) =>
         {
-            var claims = FakeOidcProvider.Person("sub-browser", "browser@example.com", "employee");
+            var claims = FakeOidcProvider.Person("sub-browser", "browser@example.com", "admin");
+            claims["name"] = "Maija-Liisa Meikäläinen-Virtanen";
             claims["nonce"] = request.Query["nonce"].ToString();
             var code = provider.IssueCode(provider.Sign(claims), request.Query["code_challenge"].ToString());
             return Results.Redirect($"{request.Query["redirect_uri"]}?code={code}&state={Uri.EscapeDataString(request.Query["state"].ToString())}");
