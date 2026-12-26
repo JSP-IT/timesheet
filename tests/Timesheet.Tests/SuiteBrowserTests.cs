@@ -58,7 +58,7 @@ public sealed partial class BrowserTests
             // The header fits at every width, for an administrator with a long name in the language with the longer texts.
             await page.GetByRole(AriaRole.Button, new() { Name = "FI", Exact = true }).ClickAsync();
             await Expect(page.Locator(".suite-bell")).ToBeVisibleAsync();
-            foreach (var width in new[] { 320, 390, 640, 768, 1024, 1152, 1153, 1366, 1920 })
+            foreach (var width in new[] { 320, 390, 640, 768, 1024, 1248, 1249, 1366, 1920 })
             {
                 await page.SetViewportSizeAsync(width, 844);
                 await Expect(back).ToBeVisibleAsync();

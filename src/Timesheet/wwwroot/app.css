@@ -194,8 +194,8 @@ a:hover { text-decoration: underline; }
 main:focus { outline: none; }
 .mobile-nav { display: none; }
 
-/* An administrator's menus in Finnish, with the link to the suite and a long name, need 72rem. */
-@media (max-width: 72rem) {
+/* An administrator's menus in Finnish, with the link to the suite and a long name, need about 75rem. */
+@media (max-width: 78rem) {
     .topbar-inner { flex-wrap: wrap; gap: 0.5rem; padding: 0.5rem 1rem; }
     .nav { display: none; }
     .mobile-nav { display: block; width: 100%; }
