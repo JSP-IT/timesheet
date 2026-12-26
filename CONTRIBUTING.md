@@ -41,6 +41,9 @@ done
 
 ## Guidelines
 
+The lasting rules of the app, for people and for AI agents, are in
+[.github/copilot-instructions.md](.github/copilot-instructions.md); [AGENTS.md](AGENTS.md) points to the same file.
+
 - Rules and permissions belong in `src/Timesheet/Work`, never only in a page, and need tests.
 - Store UTC, convert with `ZoneClock`, and test both daylight-saving changes.
 - A change to the data model needs a migration for both databases:
