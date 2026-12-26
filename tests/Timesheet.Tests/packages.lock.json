@@ -314,7 +314,7 @@
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.16, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.4, )",
           "PDFsharp-MigraDoc": "[6.2.4, )",
-          "Timesheet.Core": "[0.1.0, )"
+          "Timesheet.Core": "[0.1.1, )"
         }
       },
       "timesheet.core": {
