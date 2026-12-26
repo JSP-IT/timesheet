@@ -331,6 +331,13 @@ have them in `resource_access.timesheet.roles`.
 - The role is updated at every sign-in, and the audit log records a change.
 - An existing account is linked by its email address, only if the provider has verified the address.
 - Teams, and who approves for them, are managed in the application.
+- Signing out elsewhere ends the application's session too: OpenID Connect Back-Channel Logout. Set the client's
+  back-channel logout URL at the provider to `/auth/oidc/backchannel-logout` at an address of the application that the
+  provider reaches, for example `http://timesheet:8080/auth/oidc/backchannel-logout`, and have the session id (`sid`) sent
+  with it. When the person signs out, or an administrator ends their session at the provider, the application refuses the
+  cookies of that session at once, and a page that is open ends within a minute. Other browsers and password sessions go
+  on. The application remembers an ended session for at least 30 days and at least as long as its cookies live. If it does not answer
+  when the provider calls, its session lasts until it expires. Without single sign-on the address answers 404.
 
 ## Privacy
 
@@ -340,7 +347,8 @@ addresses, and passwords are stored only as hashes.
 - A person downloads their own data under **My account**; an administrator can export it for them under **Users**, which
   the audit log records.
 - Closing an account ends its sessions and keeps the records.
-- A sign-in through single sign-on stores the provider's identifier of the person. The provider's tokens stay in the
+- A sign-in through single sign-on stores the provider's identifier of the person. After a sign-out at the provider the
+  application keeps the identifier of the ended session, or of the person, for at least 30 days. The provider's tokens stay in the
   server's memory until the person signs out.
 - **There is no automatic deletion yet.** Decide how long you keep the records, and check what the law requires of
   working-time records in your country.

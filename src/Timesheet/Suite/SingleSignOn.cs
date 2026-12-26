@@ -34,7 +34,8 @@ public static partial class SingleSignOn
     /// <summary>Set by signing out, for the notice on the next sign-in page.</summary>
     public const string SignedOutCookie = "ts.signed_out";
 
-    private const string IdTokenName = "id_token";
+    /// <summary>The name of the ID token among the tokens kept with the session.</summary>
+    internal const string IdTokenName = "id_token";
 
     /// <summary>The access and refresh tokens of a callback, until the person is linked to a user.</summary>
     private const string PendingTokensKey = "ts:suite-tokens";
@@ -137,6 +138,7 @@ public static partial class SingleSignOn
             return Results.Empty;
         }).AllowAnonymous();
 
+        app.MapBackchannelLogout();
         SuiteApi.Map(app);
         SuiteData.Map(app);
         SuiteApi.MapUnknown(app);
@@ -353,6 +355,7 @@ public static partial class SingleSignOn
         }
 
         // The same session as after a password sign-in, with the ID token kept above.
+        var providerSession = context.Principal!.FindFirstValue("sid");
         context.Principal = AccountService.Principal(user);
         context.Properties ??= new AuthenticationProperties();
         context.Properties.IsPersistent = false;
@@ -364,7 +367,7 @@ public static partial class SingleSignOn
         tokens.RemoveCookieSession(http);
         if (suite.KeepsTokens && http.Items[PendingTokensKey] is SuiteTokenSet pending)
         {
-            ((ClaimsIdentity)context.Principal.Identity!).AddClaim(new Claim(SuiteTokenStore.SessionClaim, tokens.Add(user.Id, pending)));
+            ((ClaimsIdentity)context.Principal.Identity!).AddClaim(new Claim(SuiteTokenStore.SessionClaim, tokens.Add(user.Id, pending, providerSession, identity.Subject)));
         }
     }
 

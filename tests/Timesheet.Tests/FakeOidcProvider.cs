@@ -44,6 +44,10 @@ public sealed class FakeOidcProvider : HttpMessageHandler
     private readonly ConcurrentDictionary<string, (string IdToken, string Challenge)> codes = new();
     private readonly ConcurrentDictionary<string, bool> refreshTokens = new();
     private int refreshes;
+    private int keyRequests;
+
+    /// <summary>How many times the app has fetched the signing keys.</summary>
+    public int KeyRequests => Volatile.Read(ref keyRequests);
 
     /// <summary>When true, every request fails as if the provider were down.</summary>
     public bool Unreachable { get; set; }
@@ -120,6 +124,7 @@ public sealed class FakeOidcProvider : HttpMessageHandler
 
         if (request.Method == HttpMethod.Get && url == JwksUri)
         {
+            Interlocked.Increment(ref keyRequests);
             var p = key.ExportParameters(false);
             return Json(new
             {

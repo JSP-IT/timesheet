@@ -63,6 +63,7 @@ var authentication = builder.Services.AddAuthentication(CookieAuthenticationDefa
     options.Events.OnValidatePrincipal = async context =>
     {
         var accounts = context.HttpContext.RequestServices.GetRequiredService<AccountService>();
+        BackchannelLogout.NameSession(context.Principal, context.Properties);
         if (context.Principal is null || await accounts.ValidateAsync(context.Principal, context.HttpContext.RequestAborted) is null)
         {
             context.HttpContext.RequestServices.GetRequiredService<SuiteTokenStore>().Remove(context.Principal);

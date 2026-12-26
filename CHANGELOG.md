@@ -8,6 +8,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Security
 
+- **Signing out of JSP-IT Business Suite signs out here too.** Before, the app stayed signed in until its own session
+  expired, so on a shared computer the next person got in. Now the sign-in service tells the app when a person signs out
+  in the suite or in another app of it, or when an administrator ends their sessions there. The sessions of that browser end at
+  once, and a page that is open within a minute. Other browsers, and sessions that started with a password, go on. The
+  client at the sign-in service needs the new back-channel logout address; see the README.
 - In isolated mode, the setup page that gives an administrator a password now asks for a code when there are people in
   the application already. The code is in the server's log and changes at every start. Earlier anyone who could reach
   the application could use the page while no administrator had a password. The first setup of an empty application

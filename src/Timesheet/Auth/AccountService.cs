@@ -158,7 +158,7 @@ public sealed partial class AccountService(IDbContextFactory<TimesheetDbContext>
         var stamp = principal.FindFirstValue(StampClaim);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id, ct);
-        return user is { IsActive: true } && user.SecurityStamp == stamp ? user : null;
+        return user is { IsActive: true } && user.SecurityStamp == stamp && !await Suite.BackchannelLogout.HasEndedAsync(db, principal, ct) ? user : null;
     }
 
     public async Task<User?> GetAsync(int id, CancellationToken ct = default)

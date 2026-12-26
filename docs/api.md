@@ -23,6 +23,11 @@ They exist only when [single sign-on](../README.md#single-sign-on) is on and ans
 | `GET /api/suite/export` | admin | Everything the organisation has in the app |
 | `GET /api/suite/import`, `POST /api/suite/import` | admin | Whether an import is possible; the import |
 
+The provider of single sign-on also calls `POST /auth/oidc/backchannel-logout` with a signed `logout_token` in a form
+(OpenID Connect Back-Channel Logout 1.0), when a person signs out there. It answers an empty `200`, also when the app has
+no such session; `400` with `{"error": "invalid_request"}`; `503` with `{"error": "unavailable"}` when the provider's
+keys cannot be fetched; and `404` without single sign-on.
+
 ## Errors
 
 An error is a problem document (`application/problem+json`) with a stable `error` and a translated `message`:

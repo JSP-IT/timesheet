@@ -12,6 +12,10 @@ description and, if possible, steps to reproduce. Do not include real employee i
 - **Sessions:** an encrypted, `HttpOnly`, `SameSite=Strict` cookie (`Lax` with single sign-on, because the browser comes
   back from another site). A changed password or role, or a closed account,
   ends the other sessions.
+  Signing out at the single sign-on provider ends the sessions that came from there (OpenID Connect Back-Channel Logout).
+  `POST /auth/oidc/backchannel-logout` needs no cookie, because the provider's signed logout token is the authorization:
+  its signature, issuer, audience, times and event are checked, and an ID token or an access token is refused. The body
+  is limited to 64 KB, and a token with an unknown key cannot make the application fetch the provider's keys repeatedly.
 - **Single sign-on:** authorization code flow with PKCE, state and nonce, and full validation of the tokens. Accounts are
   linked by email address only when the provider has verified it. Access and refresh tokens stay in the server's memory
   and never reach the browser or the logs.
