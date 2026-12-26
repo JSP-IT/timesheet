@@ -27,10 +27,21 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- The link back to JSP-IT Business Suite is now the first thing in the header at every width. On a phone it is short.
+- The link back to JSP-IT Business Suite is now the first thing in the header at every width. It always says
+  **Business Suite**, the name the suite and its apps now use for it everywhere. On a phone it is on a row of its own
+  above the app's name.
+- The app calls itself **Timesheet**, and **Tuntikirjaus** in Finnish, without the *JSP-* in front. In Finnish the other
+  apps of JSP-IT Business Suite also have their Finnish names everywhere, for example where a customer was found.
 - The menus go behind one menu button before they would no longer fit, and a long name is cut in the header.
 - The README tells which operating modes there are, what happens when something is not available, and what is exchanged
   with the other apps of the suite.
+
+### Fixed
+
+- **The app follows the language chosen in JSP-IT Business Suite**, and the suite follows the language chosen in the app. An
+  app opened from the suite's dashboard shows its first page in the language of the dashboard, a page opened from a
+  bookmark changes to it, and FI/EN here changes the language of the whole suite. The choice is saved for you.
+  A page on which you have already typed something is not loaded again: the next page is in the new language.
 
 ## [0.1.1] - 2026-12-26
 

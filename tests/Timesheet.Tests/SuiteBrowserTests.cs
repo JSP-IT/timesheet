@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -46,10 +47,10 @@ public sealed partial class BrowserTests
 
             var bell = page.GetByRole(AriaRole.Link, new() { Name = "Notifications, 3 unread" });
             await Expect(bell).ToHaveAttributeAsync("href", "http://suite.example.test/notifications");
-            var messages = page.GetByRole(AriaRole.Region, new() { Name = "Messages from JSP-IT Business Suite" });
+            var messages = page.GetByRole(AriaRole.Region, new() { Name = "Messages from Business Suite" });
             await Expect(messages).ToContainTextAsync("Service break on <b>Saturday</b>.");
             // The way back to the dashboard comes first, before the name of the app.
-            var back = page.GetByRole(AriaRole.Link, new() { Name = "JSP-IT Business Suite", Exact = true });
+            var back = page.GetByRole(AriaRole.Link, new() { Name = "Business Suite", Exact = true });
             await Expect(back).ToHaveAttributeAsync("href", "http://suite.example.test/");
             await Expect(page.Locator(".topbar-inner > a").First).ToHaveClassAsync("suite-link");
             await Shot(page, "suite-light");
@@ -58,10 +59,10 @@ public sealed partial class BrowserTests
             // The header fits at every width, for an administrator with a long name in the language with the longer texts.
             await page.GetByRole(AriaRole.Button, new() { Name = "FI", Exact = true }).ClickAsync();
             await Expect(page.Locator(".suite-bell")).ToBeVisibleAsync();
-            foreach (var width in new[] { 320, 390, 640, 768, 1024, 1248, 1249, 1366, 1920 })
+            foreach (var width in new[] { 320, 390, 480, 481, 640, 768, 1024, 1248, 1249, 1366, 1920 })
             {
                 await page.SetViewportSizeAsync(width, 844);
-                await Expect(back).ToBeVisibleAsync();
+                await Expect(back).ToHaveTextAsync(BackText());
                 Assert.Equal([], (await page.EvaluateAsync<string[]>(HeaderProblems)).Select(p => $"{width}: {p}"));
             }
             await page.SetViewportSizeAsync(390, 844);
@@ -91,6 +92,17 @@ public sealed partial class BrowserTests
             await page.Locator(".nav-right summary").Last.ClickAsync();
             await page.Locator(".nav-right").GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
             await Expect(page.GetByRole(AriaRole.Status)).ToContainTextAsync("You have signed out.");
+
+            // A page opened in the older language follows the language chosen in the suite, with one new load.
+            dashboard.Language = "fi";
+            await using (var other = await browser.NewContextAsync(new() { BaseURL = FakeOidcProvider.PublicUrl, Locale = "en-GB" }))
+            {
+                var second = await other.NewPageAsync();
+                await second.GotoAsync("/auth/oidc/login?next=%2Faccount&lang=en");
+                await Expect(second.Locator("html[lang=fi]")).ToBeAttachedAsync();
+                await Expect(second.Locator(".brand")).ToContainTextAsync("Tuntikirjaus");
+                Assert.EndsWith("/account", second.Url, StringComparison.Ordinal);
+            }
             Assert.Empty(problems);
         }
         catch (Exception e)
@@ -98,6 +110,9 @@ public sealed partial class BrowserTests
             throw new InvalidOperationException($"{e.Message}\n{string.Join('\n', problems)}\n--- {page.Url}\n{await page.Locator("body").InnerTextAsync()}", e);
         }
     }
+
+    [GeneratedRegex(@"^\s*←\s*Business Suite\s*$")]
+    private static partial Regex BackText();
 
     /// <summary>What does not fit: parts of the header outside the screen or on top of each other, and a page wider than the screen.</summary>
     private const string HeaderProblems = """

@@ -48,7 +48,7 @@
                     }
                     else if (found is not null)
                     {
-                        <p class="hint">@T["directory.found_in", found.Customers[0].SourceName]</p>
+                        <p class="hint">@T["directory.found_in", SourceName(found.Customers[0].SourceApp, found.Customers[0].SourceName)]</p>
                     }
                 </div>
                 @if (found is { Customers.Count: > 0 })
@@ -81,9 +81,9 @@
                     <tr>
                         <td>
                             @(project.Customer?.Name ?? "–")
-                            @if (project.Customer is { SourceUrl: { } source, SourceName: { } sourceName })
+                            @if (project.Customer is { SourceUrl: { } source, SourceName: { } sourceName, SourceApp: var sourceApp })
                             {
-                                <a class="small" href="@source">@sourceName</a>
+                                <a class="small" href="@source">@SourceName(sourceApp, sourceName)</a>
                             }
                         </td>
                         <td>@project.Name</td>
@@ -105,6 +105,9 @@
     private int? id;
     private string query = "";
     private DirectoryResult? found;
+
+    /// <summary>The app of the suite by its name in the language of the page, any other by the name it gave.</summary>
+    private static string SourceName(string? app, string name) => SuiteApps.Known(app ?? "", Text.CurrentLanguage) ?? name;
 
     protected override Task OnInitializedAsync() => TryAsync(async _ => projects = await Admin.ProjectsAsync(openOnly: false));
 

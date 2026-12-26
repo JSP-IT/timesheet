@@ -248,6 +248,19 @@ public sealed partial class AccountService(IDbContextFactory<TimesheetDbContext>
         return user;
     }
 
+    /// <summary>Saves the language a person has chosen; null when there is no such user.</summary>
+    public async Task<User?> SetLanguageAsync(int userId, string language, CancellationToken ct = default)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        var user = await db.Users.FindAsync([userId], ct);
+        if (user is not null)
+        {
+            user.Locale = Localization.Text.Normalize(language);
+            await db.SaveChangesAsync(ct);
+        }
+        return user;
+    }
+
     /// <summary>
     /// Finds or creates the local user of a single sign-on identity and brings their name, email address and role up
     /// to date: (1) the user linked to the subject; (2) otherwise the user with the email address, if the provider

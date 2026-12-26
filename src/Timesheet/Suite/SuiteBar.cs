@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Diagnostics;
+using Timesheet.Auth;
 using Timesheet.Localization;
 
 namespace Timesheet.Suite;
@@ -22,6 +23,10 @@ public sealed record SuiteBarMessage(long Id, string Severity, string Text, stri
 /// <summary>What the suite bar shows: the bell's count and link, and the messages. Checked and cleaned.</summary>
 public sealed record SuiteBarAnswer(int Unread, string UnreadText, bool Complete, string PanelUrl, IReadOnlyList<SuiteBarMessage> Messages)
 {
+    /// <summary>The language the person has chosen in the suite, <c>fi</c> or <c>en</c>; null and left out when not known.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Language { get; init; }
+
     /// <summary>The number on the badge: <c>99+</c> above 99.</summary>
     [JsonIgnore]
     public string Badge => Unread > 99 ? "99+" : Unread.ToString(CultureInfo.InvariantCulture);
@@ -58,9 +63,14 @@ public sealed partial class SuiteBarClient(SuiteSettings suite, SuiteTokenStore 
     /// <summary>How long an answer is kept per session and language.</summary>
     public static readonly TimeSpan CacheTime = TimeSpan.FromSeconds(60);
 
+    /// <summary>How long a session keeps its own language after the dashboard could not be told about it: a working day.</summary>
+    private static readonly TimeSpan OwnLanguageTime = TimeSpan.FromHours(12);
+
     private const int MaxResponseBytes = 256 * 1024;
 
     private readonly ConcurrentDictionary<string, (DateTimeOffset Until, SuiteBarAnswer? Bar)> cache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Forgotten> forgotten = new(StringComparer.Ordinal);
+    private long forgets;
     private DateTimeOffset nextSweep;
 
     /// <summary>SUITE_URL is set and single sign-on is on.</summary>
@@ -89,11 +99,21 @@ public sealed partial class SuiteBarClient(SuiteSettings suite, SuiteTokenStore 
             return cached.Bar;
         }
 
+        var started = Interlocked.Read(ref forgets);
         var bar = await FetchAsync(user, language, ct);
         if (!ct.IsCancellationRequested)
         {
             Sweep(now);
+            if (forgotten.TryGetValue(session, out var last) && (last.Untold || last.Order > started) && bar is not null)
+            {
+                // The dashboard does not know the person's latest choice, or this was asked before it.
+                bar = bar with { Language = null };
+            }
             cache[key] = (now + CacheTime, bar);
+            if (forgotten.TryGetValue(session, out last) && last.Order > started)
+            {
+                cache.TryRemove(key, out _);
+            }
         }
         return bar;
     }
@@ -110,10 +130,7 @@ public sealed partial class SuiteBarClient(SuiteSettings suite, SuiteTokenStore 
         {
             return;
         }
-        foreach (var each in Text.Languages)
-        {
-            cache.TryRemove(CacheKey(session, each), out _);
-        }
+        Forget(session);
         if (id <= 0)
         {
             return;
@@ -138,6 +155,49 @@ public sealed partial class SuiteBarClient(SuiteSettings suite, SuiteTokenStore 
         catch (Exception e) when (e is HttpRequestException || (e is OperationCanceledException && !ct.IsCancellationRequested))
         {
             LogUnavailable(logger, e.GetType().Name);
+        }
+    }
+
+    /// <summary>
+    /// Tells the dashboard the language the person has chosen in this app (<c>PUT /api/suite-bar/language</c>), so that the
+    /// whole suite follows it, and forgets the session's kept answer, which has the old language. Failures are ignored:
+    /// the app has changed its language already, and the session then does not follow the dashboard's older one.
+    /// </summary>
+    public async Task ChooseLanguageAsync(ClaimsPrincipal user, string language, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        if (!Enabled || user.FindFirstValue(SuiteTokenStore.SessionClaim) is not { } session)
+        {
+            return;
+        }
+
+        var told = false;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(Timeout);
+        try
+        {
+            var token = await tokens.AccessTokenAsync(user, timeout.Token);
+            if (token is null)
+            {
+                return;
+            }
+
+            using var request = Request(HttpMethod.Put, DashboardPath + "/language", token, language);
+            request.Content = new StringContent(JsonSerializer.Serialize(new { language }), new MediaTypeHeaderValue("application/json"));
+            using var response = await httpClients.CreateClient(HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            told = response.IsSuccessStatusCode;
+            if (!told)
+            {
+                LogUnexpected(logger, (int)response.StatusCode);
+            }
+        }
+        catch (Exception e) when (e is HttpRequestException || (e is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            LogUnavailable(logger, e.GetType().Name);
+        }
+        finally
+        {
+            Forget(session, untold: !told);
         }
     }
 
@@ -238,7 +298,11 @@ public sealed partial class SuiteBarClient(SuiteSettings suite, SuiteTokenStore 
             }
         }
 
-        return new SuiteBarAnswer(unread, unreadText, complete, panelUrl, messages);
+        return new SuiteBarAnswer(unread, unreadText, complete, panelUrl, messages)
+        {
+            Language = root.TryGetProperty("language", out var chosen) && chosen.ValueKind == JsonValueKind.String
+                ? Text.Languages.FirstOrDefault(l => l == chosen.GetString()) : null,
+        };
     }
 
     /// <summary>An absolute http or https address that is the dashboard's public address or under it.</summary>
@@ -286,6 +350,20 @@ public sealed partial class SuiteBarClient(SuiteSettings suite, SuiteTokenStore 
         return request;
     }
 
+    /// <summary>
+    /// Forgets the session's kept answers, also one that is on its way. <paramref name="untold"/> tells whether the
+    /// dashboard missed the language that the person chose; without it that stays as it was.
+    /// </summary>
+    private void Forget(string session, bool? untold = null)
+    {
+        var missed = untold ?? (forgotten.TryGetValue(session, out var last) && last.Untold);
+        forgotten[session] = new Forgotten(Interlocked.Increment(ref forgets), clock.GetUtcNow() + (missed ? OwnLanguageTime : CacheTime), missed);
+        foreach (var each in Text.Languages)
+        {
+            cache.TryRemove(CacheKey(session, each), out _);
+        }
+    }
+
     /// <summary>Drops the answers of ended sessions, at most once a minute.</summary>
     private void Sweep(DateTimeOffset now)
     {
@@ -301,6 +379,13 @@ public sealed partial class SuiteBarClient(SuiteSettings suite, SuiteTokenStore 
                 cache.TryRemove(key, out _);
             }
         }
+        foreach (var (session, entry) in forgotten)
+        {
+            if (entry.Until <= now)
+            {
+                forgotten.TryRemove(session, out _);
+            }
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The suite dashboard answered the suite bar with {Status}")]
@@ -311,6 +396,9 @@ public sealed partial class SuiteBarClient(SuiteSettings suite, SuiteTokenStore 
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The suite dashboard is not reachable for the suite bar: {Reason}")]
     private static partial void LogUnavailable(ILogger logger, string reason);
+
+    /// <summary>When a session's answers were last forgotten, as a running number, and whether the dashboard missed the person's language.</summary>
+    private sealed record Forgotten(long Order, DateTimeOffset Until, bool Untold);
 }
 
 /// <summary>The app's own suite bar endpoints for its pages: same origin and the normal session cookie.</summary>
@@ -319,7 +407,9 @@ public static class SuiteBarEndpoints
     /// <summary>
     /// <c>GET /suite-bar</c>: the bar as JSON, or 204 when there is none (also when signed out).
     /// <c>POST /suite-bar/messages/{id}/dismiss</c> with the antiforgery token: forwards the dismissal and answers 204,
-    /// also when it fails. Both are never cached.
+    /// also when it fails.
+    /// <c>POST /suite-bar/language</c> with the antiforgery token: takes the language of the bar into use for the person,
+    /// 204, or 409 when the bar has none. None of these is ever cached.
     /// </summary>
     public static void MapSuiteBar(this IEndpointRouteBuilder app)
     {
@@ -346,6 +436,23 @@ public static class SuiteBarEndpoints
             {
                 await bar.DismissAsync(http.User, id, Text.CurrentLanguage, http.RequestAborted);
             }
+            return Results.NoContent();
+        }).AllowAnonymous();
+
+        app.MapPost(SuiteBarClient.Path + "/language", async (HttpContext http, IAntiforgery antiforgery, SuiteBarClient bar) =>
+        {
+            Plain(http);
+            if (!await antiforgery.IsRequestValidAsync(http))
+            {
+                return Results.BadRequest();
+            }
+            // The language comes from the dashboard's answer, not from the page, which may be older than it.
+            if (http.User.Identity?.IsAuthenticated != true
+                || await bar.GetAsync(http.User, Text.CurrentLanguage, http.RequestAborted) is not { Language: { } language })
+            {
+                return Results.Conflict();
+            }
+            await LanguageChoice.SaveAsync(http, language);
             return Results.NoContent();
         }).AllowAnonymous();
     }

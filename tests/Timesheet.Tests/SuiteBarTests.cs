@@ -86,7 +86,10 @@ public sealed class FakeDashboard : HttpMessageHandler
                       {"id": 8, "severity": "info", "text": "New version of the suite", "link": null}]}
         """;
 
-    public sealed record Received(HttpMethod Method, Uri Url, string? Authorization, string? Language);
+    public sealed record Received(HttpMethod Method, Uri Url, string? Authorization, string? Language, string? Body = null, string? ContentType = null);
+
+    /// <summary>The language the person has chosen in the suite, in the default answers; a <c>PUT</c> changes it.</summary>
+    public string? Language { get; set; }
 
     public ConcurrentQueue<Received> Requests { get; } = new();
 
@@ -104,8 +107,9 @@ public sealed class FakeDashboard : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
         Requests.Enqueue(new Received(request.Method, request.RequestUri!, request.Headers.Authorization?.ToString(),
-            request.Headers.TryGetValues("Accept-Language", out var values) ? string.Join(",", values) : null));
+            request.Headers.TryGetValues("Accept-Language", out var values) ? string.Join(",", values) : null, body, request.Content?.Headers.ContentType?.ToString()));
         if (Answers.TryDequeue(out var answer))
         {
             return await answer(cancellationToken);
@@ -113,7 +117,12 @@ public sealed class FakeDashboard : HttpMessageHandler
         var path = request.RequestUri!.AbsolutePath;
         if (request.Method == HttpMethod.Get && path == "/api/suite-bar")
         {
-            return Json(HttpStatusCode.OK, DefaultAnswer);
+            return Json(HttpStatusCode.OK, Language is null ? DefaultAnswer : DefaultAnswer.Replace("{\"contract\": 1,", $"{{\"contract\": 1, \"language\": \"{Language}\",", StringComparison.Ordinal));
+        }
+        if (request.Method == HttpMethod.Put && path == "/api/suite-bar/language")
+        {
+            Language = JsonSerializer.Deserialize<JsonElement>(body!).GetProperty("language").GetString();
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
         }
         if (request.Method == HttpMethod.Post && path.StartsWith("/api/suite-bar/messages/", StringComparison.Ordinal) && path.EndsWith("/dismiss", StringComparison.Ordinal))
         {

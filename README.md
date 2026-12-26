@@ -9,10 +9,10 @@
 
 > **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)** from its version 0.16.0: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. JSP-Timesheet also works on its own, as described below.
 
-*JSP-Tuntikirjaus* in Finnish. A self-hosted application for recording working time: people record their hours or run
-a timer, submit the week, and a supervisor approves it and exports it as CSV or PDF. In Finnish and English, with
-SQLite or PostgreSQL. It works on its own or as
-part of JSP-IT Business Suite. No paid services, external APIs or telemetry.
+In the user interface the application is called *Timesheet*, and *Tuntikirjaus* in Finnish. A self-hosted application
+for recording working time: people record their hours or run a timer, submit the week, and a supervisor approves it
+and exports it as CSV or PDF. In Finnish and English, with SQLite or PostgreSQL. It works on its own or as part of
+JSP-IT Business Suite. No paid services, external APIs or telemetry.
 
 By JSP-IT Solutions.
 
@@ -244,6 +244,12 @@ With [single sign-on](#single-sign-on), the application can be a part of
 
 - **Sign-in and roles**: every call has the person's own access token, so the other app shows only what the person may
   see. Searching customers needs the administrator's role here.
+- **One language**: the application is in the language the person has chosen in the suite. The dashboard's link
+  (`/auth/oidc/login?next=...&lang=fi`) decides the first page, and a page opened in another way follows the `language`
+  of the suite bar: it is saved for the person and the page is loaded again once, unless the person has already typed
+  something (then the next page is in the new language). FI/EN in the top bar changes the language here at once and
+  tells the dashboard (`PUT /api/suite-bar/language`, at most 3 seconds), so that the other apps follow; if that fails,
+  the session keeps its own language. An administrator who changes another person's language changes it only here.
 - **Who owns the data**: JSP-Timesheet owns the hours and their approvals. The customer belongs to the app it was found
   in; here is only a copy of the name, the business ID and the link.
 - **When the other side is away or isolated**: see [When something is not available](#when-something-is-not-available).

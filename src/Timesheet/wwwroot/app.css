@@ -178,10 +178,9 @@ a:hover { text-decoration: underline; }
 .lang-light { border-color: var(--line-2); }
 .lang-light button { color: var(--ink-2); }
 .lang-light button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-/* The link back to the suite, first in the top bar. On a phone the text is short. */
+/* The link back to the suite, first in the top bar at every width and always with its whole name. */
 .suite-link { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.75rem; color: var(--topbar-text); font-size: 0.85rem; font-weight: 550; white-space: nowrap; }
 .suite-link:hover, .suite-link:focus-visible { color: #fff; text-decoration: underline; }
-.suite-link-short { display: none; }
 /* The suite bar: the bell in the top bar, and the dashboard's messages under the top bar. */
 .suite-bell { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 2.25rem; height: 2.25rem; border-radius: 0.5rem; color: var(--topbar-text); }
 .suite-bell:hover { background: rgb(255 255 255 / 0.1); color: #fff; text-decoration: none; }
@@ -210,10 +209,14 @@ main:focus { outline: none; }
 }
 @media (max-width: 40rem) {
     .topbar-inner { padding: 0.5rem 0.75rem; }
-    .suite-link-long { display: none; }
-    .suite-link-short { display: inline; }
     .suite-link + .brand img { width: 1.5rem; height: 1.5rem; }
     .nav-right { gap: 0.5rem; }
+}
+/* On a phone the way back to the suite does not fit beside the app's name, so it has a thin row of its own above it: the
+   margin takes the rest of the row. */
+@media (max-width: 30rem) {
+    .topbar-inner:has(> .suite-link) { row-gap: 0.15rem; padding-top: 0.25rem; padding-bottom: 0.35rem; }
+    .suite-link { flex: none; margin-right: 100%; min-height: 1.5rem; font-size: 0.8rem; }
 }
 
 /* Page */
