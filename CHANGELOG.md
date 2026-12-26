@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
 ### Security
 
 - A sign-in link whose return address had a tab after the first slash could send the person to another site after signing in, because browsers leave the tab out. Return addresses with control characters now lead to the start page.
@@ -34,5 +36,6 @@ First release.
 - Isolated mode without outbound connections.
 - Finnish and English, SQLite and PostgreSQL, a Docker image and sample data.
 
-[Unreleased]: https://github.com/JSP-IT/timesheet/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/timesheet/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/JSP-IT/timesheet/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JSP-IT/timesheet/releases/tag/v0.1.0

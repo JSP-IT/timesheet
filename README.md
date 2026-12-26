@@ -105,7 +105,7 @@ POSTGRES_PASSWORD=change-me docker compose -f compose.yaml -f compose.postgres.y
 ### Ready-made image
 
 Each [release](https://github.com/JSP-IT/timesheet/releases) has an image for `linux/amd64` and `linux/arm64`:
-`ghcr.io/jsp-it/timesheet:<version>`, for example `0.1.0`, or `0.1` for the latest 0.1 release. To use it with the
+`ghcr.io/jsp-it/timesheet:<version>`, for example `0.1.1`, or `0.1` for the latest 0.1 release. To use it with the
 Compose files instead of building one:
 
 ```bash
