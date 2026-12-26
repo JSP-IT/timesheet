@@ -45,7 +45,7 @@ public static class DemoData
         string Example(string key) => Text.Get(language, "demo." + key);
         User Person(string key, UserRole role)
         {
-            var user = new User { Name = Example(key), Email = key + "@demo.invalid", Role = role, Locale = language, IsActive = false, IsDemo = true, CreatedUtc = clock.UtcNow };
+            var user = new User { Name = Example(key), Email = Example(key).ToLowerInvariant().Replace(' ', '.') + "@demo.invalid", Role = role, Locale = language, IsActive = false, IsDemo = true, CreatedUtc = clock.UtcNow };
             db.Users.Add(user);
             return user;
         }
@@ -58,8 +58,9 @@ public static class DemoData
             IsDemo = true,
             Members = [.. supervisors.Append(lead).Select(s => new TeamMember { User = s, IsLead = true }), .. people.Select(p => new TeamMember { User = p })],
         });
-        var customer = new Customer { Name = await FreeAsync(Example("customer"), n => db.Customers.AnyAsync(c => c.Name == n, ct)), IsDemo = true };
-        var project = new Project { Name = Example("project"), Customer = customer, BillableByDefault = true, IsDemo = true };
+        async Task<Customer> CustomerAsync(string key) => new() { Name = await FreeAsync(Example(key), n => db.Customers.AnyAsync(c => c.Name == n, ct)), IsDemo = true };
+        var customer = await CustomerAsync("customer");
+        var project = new Project { Name = Example("project"), Customer = await CustomerAsync("customer2"), BillableByDefault = true, IsDemo = true };
         var support = new Project { Name = Example("support"), Customer = customer, BillableByDefault = true, IsDemo = true };
         var office = new Project { Name = Example("office"), IsDemo = true };
         db.Projects.AddRange(project, support, office);
