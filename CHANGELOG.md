@@ -6,9 +6,11 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Security
 
-- **Signing out of JSP-IT Business Suite signs out here too.** Before, the app stayed signed in until its own session
+- **Signing out of Business Suite signs out here too.** Before, the app stayed signed in until its own session
   expired, so on a shared computer the next person got in. Now the sign-in service tells the app when a person signs out
   in the suite or in another app of it, or when an administrator ends their sessions there. The sessions of that browser end at
   once, and a page that is open within a minute. Other browsers, and sessions that started with a password, go on. The
@@ -27,18 +29,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
-- The link back to JSP-IT Business Suite is now the first thing in the header at every width. It always says
+- The link back to Business Suite is now the first thing in the header at every width. It always says
   **Business Suite**, the name the suite and its apps now use for it everywhere. On a phone it is on a row of its own
   above the app's name.
 - The app calls itself **Timesheet**, and **Tuntikirjaus** in Finnish, without the *JSP-* in front. In Finnish the other
-  apps of JSP-IT Business Suite also have their Finnish names everywhere, for example where a customer was found.
+  apps of Business Suite also have their Finnish names everywhere, for example where a customer was found.
 - The menus go behind one menu button before they would no longer fit, and a long name is cut in the header.
 - The README tells which operating modes there are, what happens when something is not available, and what is exchanged
   with the other apps of the suite.
 
 ### Fixed
 
-- **The app follows the language chosen in JSP-IT Business Suite**, and the suite follows the language chosen in the app. An
+- **The app follows the language chosen in Business Suite**, and the suite follows the language chosen in the app. An
   app opened from the suite's dashboard shows its first page in the language of the dashboard, a page opened from a
   bookmark changes to it, and FI/EN here changes the language of the whole suite. The choice is saved for you.
   A page on which you have already typed something is not loaded again: the next page is in the new language.
@@ -73,6 +75,7 @@ First release.
 - Isolated mode without outbound connections.
 - Finnish and English, SQLite and PostgreSQL, a Docker image and sample data.
 
-[Unreleased]: https://github.com/JSP-IT/timesheet/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/JSP-IT/timesheet/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/JSP-IT/timesheet/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/JSP-IT/timesheet/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JSP-IT/timesheet/releases/tag/v0.1.0

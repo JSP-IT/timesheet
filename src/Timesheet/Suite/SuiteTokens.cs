@@ -13,7 +13,7 @@ using Timesheet.Domain;
 namespace Timesheet.Suite;
 
 /// <summary>
-/// The provider's tokens of one single sign-on session: what the app needs to call the other apps of JSP-IT Business
+/// The provider's tokens of one single sign-on session: what the app needs to call the other apps of Business
 /// Suite as the person. The class has no readable string form, so the tokens cannot end up in a log by accident.
 /// </summary>
 public sealed class SuiteTokenSet

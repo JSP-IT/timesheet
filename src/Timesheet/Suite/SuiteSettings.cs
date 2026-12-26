@@ -1,7 +1,7 @@
 namespace Timesheet.Suite;
 
 /// <summary>
-/// Single sign-on and JSP-IT Business Suite settings (integration contract 1). They are plain configuration keys, so
+/// Single sign-on and Business Suite settings (integration contract 1). They are plain configuration keys, so
 /// the environment variables have the same names as in every other app of the suite. ISOLATED_MODE=true wins over every
 /// setting that would open an outbound connection: those settings are then read as empty.
 /// </summary>

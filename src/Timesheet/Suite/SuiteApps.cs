@@ -1,7 +1,7 @@
 namespace Timesheet.Suite;
 
 /// <summary>
-/// The apps of JSP-IT Business Suite by their ids. In Finnish an app is called by its Finnish name and in English by its
+/// The apps of Business Suite by their ids. In Finnish an app is called by its Finnish name and in English by its
 /// English one, never a mix; the same names are in the suite and in all of its apps.
 /// </summary>
 public static class SuiteApps

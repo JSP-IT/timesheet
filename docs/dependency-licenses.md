@@ -1,6 +1,6 @@
 # Dependency licences
 
-JSP-Timesheet is released under the [MIT licence](../LICENSE). `scripts/check-licenses.cs` checks every NuGet package
+Timesheet is released under the [MIT licence](../LICENSE). `scripts/check-licenses.cs` checks every NuGet package
 in the lock files, direct and transitive, against these permissive licences, and CI runs it: MIT, Apache-2.0,
 BSD-2-Clause, BSD-3-Clause, PostgreSQL, ISC and MS-PL.
 

@@ -44,7 +44,7 @@ public sealed record SuiteCaller(User User, string Language)
 }
 
 /// <summary>
-/// The endpoints that the dashboard of JSP-IT Business Suite reads (integration contract 1), with the person's own access
+/// The endpoints that the dashboard of Business Suite reads (integration contract 1), with the person's own access
 /// token.
 /// </summary>
 public static partial class SuiteApi

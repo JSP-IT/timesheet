@@ -13,7 +13,7 @@ using StringWithQualityHeaderValue = Microsoft.Net.Http.Headers.StringWithQualit
 namespace Timesheet.Suite;
 
 /// <summary>
-/// Sign-in through an OpenID Connect provider such as the Keycloak of JSP-IT Business Suite: authorization code flow
+/// Sign-in through an OpenID Connect provider such as the Keycloak of Business Suite: authorization code flow
 /// with PKCE, state and nonce. The provider's person is linked to a local user, who then gets the same cookie session
 /// as after a password sign-in.
 /// </summary>

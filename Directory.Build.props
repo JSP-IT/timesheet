@@ -13,7 +13,7 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</Version>
     <Company>JSP-IT Solutions</Company>
-    <Product>JSP-Timesheet</Product>
+    <Product>Timesheet</Product>
     <Copyright>Copyright (c) 2026 JSP-IT</Copyright>
   </PropertyGroup>
 </Project>

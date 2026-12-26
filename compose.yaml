@@ -1,4 +1,4 @@
-# JSP-Timesheet with SQLite. Start with: docker compose up -d   (then open http://localhost:8080; set HTTP_PORT
+# Timesheet with SQLite. Start with: docker compose up -d   (then open http://localhost:8080; set HTTP_PORT
 # to use another port). Only this computer can open it, until HTTP_ADDRESS=0.0.0.0 opens it to the network.
 # For PostgreSQL, add the second file:
 #   POSTGRES_PASSWORD=change-me docker compose -f compose.yaml -f compose.postgres.yaml up -d
@@ -14,7 +14,7 @@ services:
       Security__SecureCookies: ${SECURE_COOKIES:-false}
       Security__TrustedProxies: ${TRUSTED_PROXIES:-}
       Security__TrustedNetworks: ${TRUSTED_NETWORKS:-}
-      # Single sign-on and JSP-IT Business Suite: see the README.
+      # Single sign-on and Business Suite: see the README.
       PUBLIC_URL: ${PUBLIC_URL:-}
       OIDC_ISSUER: ${OIDC_ISSUER:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}

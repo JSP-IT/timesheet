@@ -33,7 +33,7 @@ public sealed record SuiteBarAnswer(int Unread, string UnreadText, bool Complete
 }
 
 /// <summary>
-/// The suite bar of JSP-IT Business Suite (integration contract 1): the person's number of unread notifications and the
+/// The suite bar of Business Suite (integration contract 1): the person's number of unread notifications and the
 /// administrators' messages, from the dashboard's <c>GET /api/suite-bar</c>, called from the server with the person's
 /// own access token, which never leaves the server. The bar exists only with SUITE_URL and single sign-on, and only for
 /// a session with stored tokens; on any failure (no token, a refused refresh, the dashboard down, slow or answering

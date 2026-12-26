@@ -1,4 +1,4 @@
-# JSP-Timesheet
+# Timesheet
 
 [![CI](https://github.com/JSP-IT/timesheet/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/JSP-IT/timesheet/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/JSP-IT/timesheet)](https://github.com/JSP-IT/timesheet/releases)
@@ -7,12 +7,12 @@
 ![Blazor](https://img.shields.io/badge/Blazor-Server-512bd4)
 ![SQLite or PostgreSQL](https://img.shields.io/badge/SQLite%20or%20PostgreSQL-003b57)
 
-> **Part of [JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite)** from its version 0.16.0: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. JSP-Timesheet also works on its own, as described below.
+> **Part of [Business Suite](https://github.com/JSP-IT/jsp-business-suite)** from its version 0.16.0: JSP-IT business apps as one self-hosted suite, with single sign-on, a shared dashboard and one Docker Compose setup. Timesheet also works on its own, as described below.
 
 In the user interface the application is called *Timesheet*, and *Tuntikirjaus* in Finnish. A self-hosted application
 for recording working time: people record their hours or run a timer, submit the week, and a supervisor approves it
 and exports it as CSV or PDF. In Finnish and English, with SQLite or PostgreSQL. It works on its own or as part of
-JSP-IT Business Suite. No paid services, external APIs or telemetry.
+Business Suite. No paid services, external APIs or telemetry.
 
 By JSP-IT Solutions.
 
@@ -74,7 +74,7 @@ By JSP-IT Solutions.
 
 </details>
 
-JSP-Timesheet records and approves time. It does not calculate pay, overtime or flexitime balances, and it does not
+Timesheet records and approves time. It does not calculate pay, overtime or flexitime balances, and it does not
 check that working hours follow the law or a collective agreement.
 
 ## Quick start
@@ -105,7 +105,7 @@ POSTGRES_PASSWORD=change-me docker compose -f compose.yaml -f compose.postgres.y
 ### Ready-made image
 
 Each [release](https://github.com/JSP-IT/timesheet/releases) has an image for `linux/amd64` and `linux/arm64`:
-`ghcr.io/jsp-it/timesheet:<version>`, for example `0.1.1`, or `0.1` for the latest 0.1 release. To use it with the
+`ghcr.io/jsp-it/timesheet:<version>`, for example `0.2.0`, or `0.2` for the latest 0.2 release. To use it with the
 Compose files instead of building one:
 
 ```bash
@@ -142,7 +142,7 @@ password is public, so never use the sample data for real work.
 
 ## Operating Modes and Deployment Options
 
-JSP-Timesheet works on its own, without JSP-IT Business Suite or any other service: one server with its own accounts,
+Timesheet works on its own, without Business Suite or any other service: one server with its own accounts,
 and a browser for everyone. That is the default.
 
 | Mode | Support | In this app |
@@ -153,7 +153,7 @@ and a browser for everyone. That is the default.
 | Offline | Not supported | The pages need a connection to the application's server all the time. The internet is not needed. |
 | Isolated | Supported | `ISOLATED_MODE=true` stops every outbound connection. See [Isolated mode](#isolated-mode). |
 | Headless | Not supported | Everything is done in the browser, and a command-line tool would save no step. A week can be exported as CSV or PDF. |
-| Suite-integrated | Supported | Single sign-on, the dashboard's figures, day and notifications, and customers from another app. JSP-IT Business Suite 0.16.0 or later. |
+| Suite-integrated | Supported | Single sign-on, the dashboard's figures, day and notifications, and customers from another app. Business Suite 0.16.0 or later. |
 
 | | |
 | --- | --- |
@@ -173,7 +173,7 @@ with local accounts, the suite features are off, and administrators see a badge 
 ignored are listed by name in the log at start. The database connection is not affected.
 
 If no administrator has a password, because everyone has used single sign-on, the first-run setup page opens again. It
-gives the person with that email address a password and the administrator's role. From the next release it asks for a
+gives the person with that email address a password and the administrator's role. Since 0.2.0 it asks for a
 code that is in the server's log and changes at every start:
 
 ```bash
@@ -192,7 +192,7 @@ reach the application.
   work if they are on.
 - **The suite's dashboard**: the bell and the administrators' messages are not shown. Everything else works.
 - **The app whose customers are searched**: the search says that it does not answer, and you can type the customer.
-- **In isolated mode**: no single sign-on, no customer search and no suite features. The dashboard shows JSP-Timesheet as
+- **In isolated mode**: no single sign-on, no customer search and no suite features. The dashboard shows Timesheet as
   not reachable.
 
 ### Examples
@@ -212,9 +212,9 @@ Every integration is optional and off until its setting is given.
 
 | Application | Integration | Data exchanged | Requirements |
 | --- | --- | --- | --- |
-| JSP-IT Business Suite | Dashboard, from this app | The person's hours, weeks to submit or approve, the day, the agenda and notifications | Suite 0.16.0 or later, single sign-on |
-| JSP-IT Business Suite | Example data, export and import, both ways | The organisation's records as one file, for administrators | The same |
-| JSP-IT Business Suite | Bell and messages, to this app | What the dashboard shows in every app | `SUITE_URL` |
+| Business Suite | Dashboard, from this app | The person's hours, weeks to submit or approve, the day, the agenda and notifications | Suite 0.16.0 or later, single sign-on |
+| Business Suite | Example data, export and import, both ways | The organisation's records as one file, for administrators | The same |
+| Business Suite | Bell and messages, to this app | What the dashboard shows in every app | `SUITE_URL` |
 | Quotation Calculator | Customers, to this app | Name, business ID and a link | `SUITE_DIRECTORY_URL`, single sign-on, a role in Quotation Calculator |
 | Contract Reminder | Partners, to this app | Name, business ID and a link | The same; one of the two apps at a time |
 
@@ -227,14 +227,14 @@ on the projects page and pick it, and the business ID comes with it.
 submit it, and a supervisor sees each week that waits for approval there, also on the days after it came. From the next
 release.
 
-There is no connection to JSP-StaffManager: people, teams and absences are kept separately in both. Your own weeks that
-have not been submitted are also in the agenda that Business Calendar and Meeting Minutes read, from the next release,
+There is no connection to Staff Manager: people, teams and absences are kept separately in both. Your own weeks that
+have not been submitted are also in the agenda that Business Calendar and Meeting Minutes read,
 when this app's address is in their `SUITE_AGENDA_URLS`.
 
-### JSP-IT Business Suite
+### Business Suite
 
 With [single sign-on](#single-sign-on), the application can be a part of
-[JSP-IT Business Suite](https://github.com/JSP-IT/jsp-business-suite). [docs/api.md](docs/api.md) describes the endpoints.
+[Business Suite](https://github.com/JSP-IT/jsp-business-suite). [docs/api.md](docs/api.md) describes the endpoints.
 
 | Variable | Meaning |
 | --- | --- |
@@ -250,7 +250,7 @@ With [single sign-on](#single-sign-on), the application can be a part of
   something (then the next page is in the new language). FI/EN in the top bar changes the language here at once and
   tells the dashboard (`PUT /api/suite-bar/language`, at most 3 seconds), so that the other apps follow; if that fails,
   the session keeps its own language. An administrator who changes another person's language changes it only here.
-- **Who owns the data**: JSP-Timesheet owns the hours and their approvals. The customer belongs to the app it was found
+- **Who owns the data**: Timesheet owns the hours and their approvals. The customer belongs to the app it was found
   in; here is only a copy of the name, the business ID and the link.
 - **When the other side is away or isolated**: see [When something is not available](#when-something-is-not-available).
 
