@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Security
+
+- In isolated mode, the setup page that gives an administrator a password now asks for a code when there are people in
+  the application already. The code is in the server's log and changes at every start. Earlier anyone who could reach
+  the application could use the page while no administrator had a password. The first setup of an empty application
+  needs no code.
+
+### Changed
+
+- The README tells which operating modes there are, what happens when something is not available, and what is exchanged
+  with the other apps of the suite.
+
 ## [0.1.1] - 2026-12-26
 
 ### Security

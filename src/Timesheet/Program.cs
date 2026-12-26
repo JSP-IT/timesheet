@@ -133,6 +133,12 @@ if (config.GetValue("Seed:SampleData", false))
     await SampleData.AddAsync(app.Services, Text.Normalize(config["App:DefaultLanguage"] ?? "fi"));
 }
 
+if (suite.Isolated)
+{
+    // Writes the code for the setup page to the log when no administrator can sign in with a password.
+    await app.Services.GetRequiredService<AccountService>().SetupStateAsync(isolated: true);
+}
+
 app.UseForwardedHeaders();
 if (!app.Environment.IsDevelopment())
 {

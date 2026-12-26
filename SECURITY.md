@@ -30,7 +30,8 @@ description and, if possible, steps to reproduce. Do not include real employee i
 ## Operating it
 
 - Create the administrator's account right after the first start: until then, anyone who reaches the page can.
-  The same holds when isolated mode is turned on and no administrator has a password.
+  When isolated mode is turned on and no administrator has a password, the page opens again but asks for a code from
+  the server's log (from the release after 0.1.1; earlier versions do not ask).
 - Serve it over HTTPS with `SECURE_COOKIES=true`, and set `TRUSTED_PROXIES`.
 - Keep the data volume and its backups private.
 - An export of all data through the suite contains personal data: keep it encrypted.
