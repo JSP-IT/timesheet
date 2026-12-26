@@ -466,7 +466,7 @@ public sealed class SuiteDataEndpointTests
         await admin.SaveProjectAsync(Actor.For(ada), null, new() { Name = "Website", CustomerName = "Northwind Oy", CustomerSource = found.Customers[0] });
         await admin.SaveProjectAsync(Actor.For(ada), null, new() { Name = "Other", CustomerName = "Typed Oy", CustomerSource = found.Customers[0] });
         var page = await (await app.SignInAsync(ada)).GetStringAsync("/admin/projects");
-        Assert.Contains("href=\"https://contracts.example.com/partners/3\">Contracts</a>", page, StringComparison.Ordinal);
+        Assert.Contains("href=\"https://contracts.example.com/partners/3\">Contract Reminder</a>", page, StringComparison.Ordinal);
         Assert.Contains("p-find", page, StringComparison.Ordinal);
         await using var db = await app.DbAsync();
         Assert.Equal([("Northwind Oy", "1234567-8"), ("Typed Oy", null)], (await db.Customers.OrderBy(c => c.Name).ToListAsync()).Select(c => (c.Name, c.BusinessId)));

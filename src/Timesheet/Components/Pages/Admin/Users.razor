@@ -2,6 +2,8 @@
 @inherits WorkPage
 @inject AdminService Admin
 @inject SuiteSettings Suite
+@inject SuiteBarClient Bar
+@inject NavigationManager Navigation
 
 <PageTitle>@T["nav.users"] – @T["app.name"]</PageTitle>
 <div class="page-head"><h1>@T["nav.users"]</h1></div>
@@ -104,7 +106,15 @@
 
     private Task SaveAsync() => TryAsync(async actor =>
     {
+        // Only a person's own language is a choice for the whole suite; the page is then loaded again in it.
+        var ownLanguage = Bar.Enabled && id == actor.UserId && form.Locale != users.Find(u => u.Id == id)?.Locale;
         await Admin.SaveUserAsync(actor, id, form);
+        if (ownLanguage)
+        {
+            await Bar.ChooseLanguageAsync((await AuthState).User, form.Locale, CancellationToken.None);
+            Navigation.Refresh(forceReload: true);
+            return;
+        }
         users = await Admin.UsersAsync(actor);
         Clear();
     });

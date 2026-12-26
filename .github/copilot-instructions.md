@@ -1,7 +1,7 @@
 # Instructions for developers and AI agents
 
-JSP-Timesheet records working time and its weekly approval: ASP.NET Core and Blazor Server on .NET 10, with SQLite or
-PostgreSQL. It is one of the JSP-IT Business Suite apps.
+Timesheet records working time and its weekly approval: ASP.NET Core and Blazor Server on .NET 10, with SQLite or
+PostgreSQL. It is one of the Business Suite apps.
 
 ## Build and test
 

@@ -86,7 +86,7 @@ jobs:
             --label org.opencontainers.image.version="$version" \
             --label org.opencontainers.image.revision="${GITHUB_SHA}" \
             --label org.opencontainers.image.licenses=MIT \
-            --label org.opencontainers.image.title="JSP-Timesheet" \
+            --label org.opencontainers.image.title="Timesheet" \
             --label org.opencontainers.image.description="Self-hosted working time entries, weekly approval and reports, with an audit trail" \
             --tag "$image:$version" --tag "$image:${version%.*}" \
             --push .
