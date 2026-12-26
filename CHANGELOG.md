@@ -13,6 +13,13 @@ All notable changes to this project are documented in this file. The format is b
   the application could use the page while no administrator had a password. The first setup of an empty application
   needs no code.
 
+### Added
+
+- The dashboard's Today keeps showing your weeks that you have not submitted, and the weeks that wait for your approval,
+  until they are done. Earlier a week to approve was there only on the day it was sent. The weeks are the same that the
+  numbers on the dashboard count, and Today can show only your own matters.
+- Your own weeks that have not been submitted are in your calendar subscription from the dashboard.
+
 ### Changed
 
 - The README tells which operating modes there are, what happens when something is not available, and what is exchanged

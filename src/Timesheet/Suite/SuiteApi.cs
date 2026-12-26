@@ -20,11 +20,13 @@ public sealed record SummaryItem(string Id, string Label, int Value, string Tone
 
 public sealed record SummaryResponse(int Contract, string App, IReadOnlyList<SummaryItem> Items);
 
-/// <summary>One item of the dashboard's "Today" feed.</summary>
+/// <summary>One item of the dashboard's "Today" feed or of the agenda. It is the person's own, or waits for them, when Mine is true.</summary>
 public sealed record FeedItem(string Id, string Kind, string Time, bool AllDay, string Title,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Detail, string Tone, string Url);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Detail, string Tone, string Url, bool Mine);
 
 public sealed record FeedResponse(int Contract, string App, string Date, IReadOnlyList<FeedItem> Items);
+
+public sealed record AgendaResponse(int Contract, string App, string From, string To, IReadOnlyList<FeedItem> Items);
 
 public sealed record NotificationKind(string Id, string Label);
 
@@ -43,12 +45,16 @@ public sealed record SuiteCaller(User User, string Language)
 
 /// <summary>
 /// The endpoints that the dashboard of JSP-IT Business Suite reads (integration contract 1), with the person's own access
-/// token. There is no agenda endpoint: the app has no dates ahead, and the contract leaves out an app without one.
+/// token.
 /// </summary>
 public static partial class SuiteApi
 {
     public const int MaxFeedItems = 50;
+    public const int MaxAgendaItems = 500;
     public const int MaxNotifications = 100;
+
+    /// <summary>The longest period of the agenda, from the first day to the last.</summary>
+    public const int MaxAgendaDays = 92;
 
     /// <summary>How far back weeks that were never submitted are reminded about.</summary>
     public const int WeeksBack = 26;
@@ -66,11 +72,24 @@ public static partial class SuiteApi
                     return Invalid(caller, ZoneProblem);
                 }
                 var day = clock.Today;
-                if (!string.IsNullOrEmpty(date) && !DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day))
+                if (!string.IsNullOrEmpty(date) && !TryGetDay(date, out day))
                 {
                     return Invalid(caller, "date must be a date in the form YYYY-MM-DD.");
                 }
-                return Results.Json(new FeedResponse(1, SuiteSettings.App, day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), await reader.FeedAsync(caller, day, clock, ct)));
+                return Results.Json(new FeedResponse(1, SuiteSettings.App, Day(day), await reader.FeedAsync(caller, day, clock, ct)));
+            })).AllowAnonymous();
+
+        // Any other scope is the same as none.
+        app.MapGet("/api/suite/agenda", (HttpContext http, SuiteReader reader, ClockService clocks, string? from, string? to, string? tz, string? scope, CancellationToken ct) =>
+            RunAsync(http, admin: null, async caller =>
+            {
+                if (await ZoneAsync(clocks, caller, tz, ct) is not { } clock)
+                {
+                    return Invalid(caller, ZoneProblem);
+                }
+                return TryGetDay(from, out var first) && TryGetDay(to, out var last) && last >= first && last.DayNumber - first.DayNumber <= MaxAgendaDays
+                    ? Results.Json(new AgendaResponse(1, SuiteSettings.App, Day(first), Day(last), await reader.AgendaAsync(caller, first, last, clock, scope == "all", ct)))
+                    : Invalid(caller, "from and to must be dates in the form YYYY-MM-DD, in this order and at most 92 days apart.");
             })).AllowAnonymous();
 
         app.MapGet("/api/suite/notifications", (HttpContext http, SuiteReader reader, ClockService clocks, string? since, CancellationToken ct) =>
@@ -78,6 +97,11 @@ public static partial class SuiteApi
                 ? Results.Json(new NotificationsResponse(1, SuiteSettings.App, SuiteReader.Kinds(caller), await reader.NotificationsAsync(caller, from, ct)))
                 : Invalid(caller, "since must be an RFC 3339 date and time with an offset, such as 2026-11-12T08:00:00Z."))).AllowAnonymous();
     }
+
+    private static bool TryGetDay(string? text, out DateOnly day) =>
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
+
+    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>Any other address under /api answers a plain 404, not a page.</summary>
     public static void MapUnknown(IEndpointRouteBuilder app) =>
@@ -216,14 +240,56 @@ public sealed class SuiteReader(IDbContextFactory<TimesheetDbContext> dbFactory,
     }
 
     /// <summary>
-    /// The day's decisions of others on the person's weeks, and the weeks that the people they approve submitted. Nothing
-    /// the person did themselves.
+    /// What waits for the person, the same weeks as in the summary, each on the day it began to wait: their own weeks that
+    /// have not been submitted, from the Monday after the week, and returned ones from the day they came back. With
+    /// <paramref name="all"/> also the weeks that wait for their approval, from the day they were submitted.
+    /// </summary>
+    public async Task<List<FeedItem>> AgendaAsync(SuiteCaller caller, DateOnly from, DateOnly to, ZoneClock clock, bool all, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        ArgumentNullException.ThrowIfNull(clock);
+        var today = clock.Today;
+        var found = new List<(DateOnly Day, FeedItem Item)>();
+        void Add(DateOnly day, string id, string title, string detail, string tone, string path)
+        {
+            if (day >= from && day <= to)
+            {
+                found.Add((day, new(id, "agenda", Rfc3339(clock.StartOfDay(day), clock.Zone), true, Limit(title, 160), Limit(detail, 200), tone, suite.PublicUrl + path, true)));
+            }
+        }
+
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        // The person's own clock tells which week has ended, as in the summary.
+        var thisWeek = IsoWeek.Of((await clocks.ForAsync(caller.Actor, ct)).Today);
+        foreach (var (week, returnedUtc) in await UnsubmittedAsync(db, caller.User.Id, thisWeek, ct))
+        {
+            var day = returnedUtc is { } back ? clock.LocalDate(back) : week.Sunday.AddDays(1);
+            Add(day, $"submit:{Key(week)}", caller.T(returnedUtc is null ? "suite.notice.to_submit" : "suite.feed.returned", week.Number),
+                $"{Formats.Date(week.Monday, caller.Language)} – {Formats.Date(week.Sunday, caller.Language)}", day < today ? "danger" : "warning", $"/week/{week}");
+        }
+        if (all)
+        {
+            foreach (var row in await weeks.PendingAsync(caller.Actor, ct))
+            {
+                Add(clock.LocalDate(row.SubmittedUtc), $"approve:{Id(row.UserId)}:{Key(row.Week)}", caller.T("suite.notice.to_approve", row.Name, row.Week.Number),
+                    Duration.Format(row.Minutes), "warning", $"/people/{Id(row.UserId)}/{row.Week}");
+            }
+        }
+        // The nearest days are kept.
+        return [.. found.OrderBy(f => Math.Abs(f.Day.DayNumber - today.DayNumber)).ThenBy(f => f.Item.Id, StringComparer.Ordinal).Take(SuiteApi.MaxAgendaItems)
+            .OrderBy(f => f.Day).ThenBy(f => f.Item.Id, StringComparer.Ordinal).Select(f => f.Item)];
+    }
+
+    /// <summary>
+    /// What began to wait for the person on the day, and what others did on it to their weeks and to the weeks they approve.
+    /// The step that a waiting week waits for is not told twice.
     /// </summary>
     public async Task<List<FeedItem>> FeedAsync(SuiteCaller caller, DateOnly day, ZoneClock clock, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(caller);
         ArgumentNullException.ThrowIfNull(clock);
         var (start, end, now, me) = (clock.StartOfDay(day), clock.StartOfDay(day.AddDays(1)), clock.UtcNow, caller.User.Id);
+        var waiting = await AgendaAsync(caller, day, day, clock, all: true, ct);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var approves = caller.User.Role >= UserRole.Supervisor;
         var people = Access.VisiblePeople(db, caller.Actor).Select(u => u.Id);
@@ -232,23 +298,18 @@ public sealed class SuiteReader(IDbContextFactory<TimesheetDbContext> dbFactory,
                           where step.Utc >= start && step.Utc < end && step.Utc <= now && step.ActorId != me
                               && ((sheet.UserId == me && step.Kind != WeekEventKind.Submitted && step.Kind != WeekEventKind.Withdrawn)
                                   || (approves && sheet.UserId != me && step.Kind == WeekEventKind.Submitted && people.Contains(sheet.UserId)))
+                              && (step.Kind == WeekEventKind.Approved || sheet.Events.Any(later => later.Id > step.Id))
                           orderby step.Utc, step.Id
-                          select new { Step = step, sheet.UserId, sheet.Monday, sheet.Status }).Take(SuiteApi.MaxFeedItems).ToListAsync(ct);
-        return [.. rows.Select(r =>
+                          select new { Step = step, sheet.UserId, sheet.Monday }).Take(SuiteApi.MaxFeedItems).ToListAsync(ct);
+        return [.. waiting.Concat(rows.Select(r =>
         {
             var week = IsoWeek.Of(r.Monday);
             var own = r.UserId == me;
-            var tone = r.Step.Kind switch
-            {
-                WeekEventKind.Approved => "good",
-                WeekEventKind.Submitted when r.Status != WeekStatus.Submitted => "neutral",
-                _ => "warning",
-            };
             return new FeedItem($"step:{Id(r.Step.Id)}", "activity", Rfc3339(r.Step.Utc, clock.Zone), false,
                 Limit(own ? caller.T("suite.feed." + r.Step.Kind.ToString().ToLowerInvariant(), week.Number) : caller.T("suite.feed.submitted", week.Number, r.Step.ActorName), 160),
                 Limit(own ? r.Step.Note is { } note ? $"{r.Step.ActorName}: {note}" : r.Step.ActorName : Duration.Format(r.Step.Minutes), 200),
-                tone, suite.PublicUrl + (own ? $"/week/{week}" : $"/people/{Id(r.UserId)}/{week}"));
-        })];
+                r.Step.Kind == WeekEventKind.Approved ? "good" : "neutral", suite.PublicUrl + (own ? $"/week/{week}" : $"/people/{Id(r.UserId)}/{week}"), own);
+        })).Take(SuiteApi.MaxFeedItems)];
     }
 
     /// <summary>The kinds the person can get, with their names. Only an approver gets weeks to approve.</summary>
@@ -275,9 +336,9 @@ public sealed class SuiteReader(IDbContextFactory<TimesheetDbContext> dbFactory,
         }
 
         await using var db = await dbFactory.CreateDbContextAsync(ct);
-        foreach (var (week, returned) in await UnsubmittedAsync(db, me, IsoWeek.Of(clock.Today), ct))
+        foreach (var (week, returnedUtc) in await UnsubmittedAsync(db, me, IsoWeek.Of(clock.Today), ct))
         {
-            if (!returned)
+            if (returnedUtc is null)
             {
                 // It arose when the week ended, in the person's own time zone.
                 Add(clock.StartOfDay(week.Sunday.AddDays(1)), $"submit:{Key(week)}", ToSubmit, "warning", caller.T("suite.notice.to_submit", week.Number), null, $"/week/{week}");
@@ -302,16 +363,17 @@ public sealed class SuiteReader(IDbContextFactory<TimesheetDbContext> dbFactory,
 
     /// <summary>
     /// The person's weeks, oldest first, that wait for them: weeks before this one with entries but not submitted, and
-    /// every returned week.
+    /// every returned week, with the time it came back.
     /// </summary>
-    private static async Task<List<(IsoWeek Week, bool Returned)>> UnsubmittedAsync(TimesheetDbContext db, int userId, IsoWeek thisWeek, CancellationToken ct)
+    private static async Task<List<(IsoWeek Week, DateTime? ReturnedUtc)>> UnsubmittedAsync(TimesheetDbContext db, int userId, IsoWeek thisWeek, CancellationToken ct)
     {
         var from = thisWeek.AddWeeks(-SuiteApi.WeeksBack).Monday;
         var days = await db.TimeEntries.Where(e => e.UserId == userId && e.WorkDate >= from && e.WorkDate < thisWeek.Monday).Select(e => e.WorkDate).Distinct().ToListAsync(ct);
-        var sheets = await db.WeekSheets.Where(s => s.UserId == userId && (s.Monday >= from || s.Status == WeekStatus.Returned)).ToDictionaryAsync(s => s.Monday, s => s.Status, ct);
-        return [.. days.Select(d => IsoWeek.Of(d).Monday).Concat(sheets.Where(s => s.Value == WeekStatus.Returned).Select(s => s.Key)).Distinct()
-            .Where(m => sheets.GetValueOrDefault(m) is WeekStatus.Open or WeekStatus.Returned).Order()
-            .Select(m => (IsoWeek.Of(m), sheets.GetValueOrDefault(m) == WeekStatus.Returned))];
+        var sheets = await db.WeekSheets.Where(s => s.UserId == userId && (s.Monday >= from || s.Status == WeekStatus.Returned))
+            .Select(s => new { s.Monday, s.Status, Last = s.Events.OrderByDescending(e => e.Id).First() }).ToDictionaryAsync(s => s.Monday, ct);
+        return [.. days.Select(d => IsoWeek.Of(d).Monday).Concat(sheets.Values.Where(s => s.Status == WeekStatus.Returned).Select(s => s.Monday)).Distinct()
+            .Where(m => (sheets.GetValueOrDefault(m)?.Status ?? WeekStatus.Open) is WeekStatus.Open or WeekStatus.Returned).Order()
+            .Select(m => (IsoWeek.Of(m), sheets.GetValueOrDefault(m) is { Status: WeekStatus.Returned } back ? back.Last.Utc : (DateTime?)null))];
     }
 
     private static string Id(long id) => id.ToString(CultureInfo.InvariantCulture);

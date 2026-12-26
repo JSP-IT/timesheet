@@ -15,14 +15,13 @@ They exist only when [single sign-on](../README.md#single-sign-on) is on and ans
 | Endpoint | Role | Purpose |
 | --- | --- | --- |
 | `GET /api/suite/summary` | any | Numbers for the dashboard |
-| `GET /api/suite/feed` | any | What others did today |
+| `GET /api/suite/feed` | any | What began to wait for the person on a day, and what others did |
+| `GET /api/suite/agenda` | any | What waits for the person, over a period |
 | `GET /api/suite/notifications` | any | What needs the person's attention |
 | `GET /api/suite/demo` | any | Whether there is example data |
 | `POST /api/suite/demo`, `DELETE /api/suite/demo` | admin | Adds or removes example data |
 | `GET /api/suite/export` | admin | Everything the organisation has in the app |
 | `GET /api/suite/import`, `POST /api/suite/import` | admin | Whether an import is possible; the import |
-
-There is no `/api/suite/agenda`: the app has no dates ahead of today, and an app without an agenda answers 404.
 
 ## Errors
 
@@ -57,11 +56,23 @@ A refused import answers plain JSON, as described [below](#export-and-import).
   weeks, and every week that was returned to them. The link opens the oldest.
 - `weeks_to_approve`: only for supervisors and administrators, the weeks that they may decide on.
 
-## Feed
+## Feed and agenda
 
 `GET /api/suite/feed?date=2027-02-10&tz=Europe/Helsinki`. Both parameters are optional: today, and the person's own
-time zone. The items are of the kind `activity`: decisions of others on the person's own weeks, and weeks submitted by
-the people whose weeks they approve. What the person did themselves is left out. At most 50 items.
+time zone. `GET /api/suite/agenda?from=2027-02-01&to=2027-02-28&tz=Europe/Helsinki` needs a period of at most 92 days.
+
+| Item | `kind` | `id` | Day and `tone` |
+| --- | --- | --- | --- |
+| The person's own week that has not been submitted | `agenda` | `submit:2027-w05` | The Monday after the week, or the day it was returned. `warning` on that day and `danger` after it. |
+| A week that waits for the person's approval | `agenda` | `approve:12:2027-w05` | The day it was submitted, `warning` |
+| A decision of someone else on the person's own week, or a week that was submitted and no longer waits | `activity` | `step:31` | When it happened. An approval is `good`. |
+
+- **The same weeks as in the summary.** The first two are the weeks that `weeks_to_submit` and `weeks_to_approve` count,
+  and an item disappears when the week is submitted or decided on.
+- **`scope=all`** in the agenda adds the weeks to approve. Without it the agenda has only the person's own weeks, for a
+  personal calendar. Another value is the same as none. The feed always has both.
+- **`mine`** is `true` for the person's own weeks and for the weeks that wait for their approval.
+- What the person did themselves is left out. The feed has at most 50 items, and the agenda 500, the nearest to today.
 
 ## Notifications
 

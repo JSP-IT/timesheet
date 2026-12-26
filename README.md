@@ -212,7 +212,7 @@ Every integration is optional and off until its setting is given.
 
 | Application | Integration | Data exchanged | Requirements |
 | --- | --- | --- | --- |
-| JSP-IT Business Suite | Dashboard, from this app | The person's hours, weeks to submit or approve, the day's events and notifications | Suite 0.16.0 or later, single sign-on |
+| JSP-IT Business Suite | Dashboard, from this app | The person's hours, weeks to submit or approve, the day, the agenda and notifications | Suite 0.16.0 or later, single sign-on |
 | JSP-IT Business Suite | Example data, export and import, both ways | The organisation's records as one file, for administrators | The same |
 | JSP-IT Business Suite | Bell and messages, to this app | What the dashboard shows in every app | `SUITE_URL` |
 | Quotation Calculator | Customers, to this app | Name, business ID and a link | `SUITE_DIRECTORY_URL`, single sign-on, a role in Quotation Calculator |
@@ -223,8 +223,13 @@ Every integration is optional and off until its setting is given.
 **Example of the customers**: an administrator adds a project for a customer who has had a quotation. They search the name
 on the projects page and pick it, and the business ID comes with it.
 
-There is no connection to JSP-StaffManager: people, teams and absences are kept separately in both. JSP-Timesheet has no
-dates ahead of today, so Business Calendar and Meeting Minutes do not show it.
+**Example of Today**: a week that you have not submitted stays under *Overdue or waiting* on the dashboard until you
+submit it, and a supervisor sees each week that waits for approval there, also on the days after it came. From the next
+release.
+
+There is no connection to JSP-StaffManager: people, teams and absences are kept separately in both. Your own weeks that
+have not been submitted are also in the agenda that Business Calendar and Meeting Minutes read, from the next release,
+when this app's address is in their `SUITE_AGENDA_URLS`.
 
 ### JSP-IT Business Suite
 
