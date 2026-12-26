@@ -100,10 +100,10 @@ public sealed class DemoDataTests : IAsyncLifetime
         {
             count = await DemoData.CountAsync(db, default);
             var ada = Actor.For(await db.Users.SingleAsync(u => u.Name == "Ada"));
-            Assert.Equal(2, (await app.Weeks.PendingAsync(ada)).Count(w => w.Name.EndsWith("Malli", StringComparison.Ordinal)));
+            Assert.Equal(2, (await app.Weeks.PendingAsync(ada)).Count(w => w.Name is "Oskari Heikkinen" or "Kerttu Laakso"));
             // A real supervisor has them to approve too.
             var sanna = Actor.For(await db.Users.SingleAsync(u => u.Name == "Sanna"));
-            Assert.Equal(2, (await app.Weeks.PendingAsync(sanna)).Count(w => w.Name.EndsWith("Malli", StringComparison.Ordinal)));
+            Assert.Equal(2, (await app.Weeks.PendingAsync(sanna)).Count(w => w.Name is "Oskari Heikkinen" or "Kerttu Laakso"));
             // An example person cannot be changed into one who signs in.
             var person = await db.Users.FirstAsync(u => u.IsDemo);
             Assert.EndsWith("@demo.invalid", person.Email, StringComparison.Ordinal);
@@ -113,13 +113,13 @@ public sealed class DemoDataTests : IAsyncLifetime
             var project = await db.Projects.FirstAsync(p => p.IsDemo);
             Assert.DoesNotContain(await app.Admin.ProjectsAsync(openOnly: true), p => p.IsDemo);
             await RefusedAsync("project", () => app.Entries.CreateAsync(ada, For(60) with { ProjectId = project.Id }));
-            await app.Admin.SaveProjectAsync(ada, null, new() { Name = "Real", CustomerName = "Esimerkkiasiakas Oy" });
+            await app.Admin.SaveProjectAsync(ada, null, new() { Name = "Real", CustomerName = "Asunto Oy Koivurinne" });
         }
         await Organisation.AddDemoAsync(app, "en");
         await using (var db = await app.DbAsync())
         {
             Assert.Equal(count, await DemoData.CountAsync(db, default));
-            Assert.Equal("Example team", (await db.Teams.SingleAsync(t => t.IsDemo)).Name);
+            Assert.Equal("Installations", (await db.Teams.SingleAsync(t => t.IsDemo)).Name);
             Assert.Null((await db.Projects.SingleAsync(p => p.Name == "Real")).CustomerId);
             await db.Projects.Where(p => p.Name == "Real").ExecuteDeleteAsync();
             await DemoData.RemoveAsync(db, default);
@@ -136,13 +136,13 @@ public sealed class DemoDataTests : IAsyncLifetime
     [Fact]
     public async Task The_set_fits_every_day_of_the_week_and_a_name_that_is_already_taken()
     {
-        await app.TeamAsync("Esimerkkitiimi", null);
+        await app.TeamAsync("Asennus", null);
         for (var day = 0; day < 7; day++)
         {
             app.Time.Now = StartTime.AddDays(day).Date.AddMinutes(1).AddHours(-2);
             await Organisation.AddDemoAsync(app);
             await using var db = await app.DbAsync();
-            Assert.Equal("Esimerkkitiimi 2", (await db.Teams.SingleAsync(t => t.IsDemo)).Name);
+            Assert.Equal("Asennus 2", (await db.Teams.SingleAsync(t => t.IsDemo)).Name);
             Assert.All(await db.WeekEvents.ToListAsync(), e => Assert.True(e.Utc <= app.Time.Now.UtcDateTime));
             // The totals of the steps are those of the entries.
             foreach (var sheet in await db.WeekSheets.Include(s => s.Events).ToListAsync())
