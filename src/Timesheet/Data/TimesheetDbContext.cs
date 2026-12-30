@@ -77,6 +77,8 @@ public class TimesheetDbContext(DbContextOptions options) : DbContext(options)
             customer.Property(c => c.SourceApp).HasMaxLength(40);
             customer.Property(c => c.SourceName).HasMaxLength(200);
             customer.Property(c => c.SourceUrl).HasMaxLength(500);
+            customer.Property(c => c.SourceId).HasMaxLength(80);
+            customer.Property(c => c.SourceTitle).HasMaxLength(200);
             customer.HasIndex(c => c.Name).IsUnique();
             customer.HasIndex(c => c.Uid).IsUnique();
         });
@@ -85,6 +87,11 @@ public class TimesheetDbContext(DbContextOptions options) : DbContext(options)
         {
             project.Property(p => p.Name).HasMaxLength(200);
             project.Property(p => p.Code).HasMaxLength(30);
+            project.Property(p => p.SourceApp).HasMaxLength(40);
+            project.Property(p => p.SourceId).HasMaxLength(80);
+            project.Property(p => p.SourceTitle).HasMaxLength(200);
+            project.Property(p => p.SourceUrl).HasMaxLength(500);
+            project.HasIndex(p => new { p.SourceApp, p.SourceId }).IsUnique();
             project.HasIndex(p => p.Code).IsUnique();
             project.HasIndex(p => p.Uid).IsUnique();
             // Projects and customers with recorded time are deactivated, not deleted.

@@ -167,5 +167,6 @@ public sealed class WeekService(IDbContextFactory<TimesheetDbContext> dbFactory,
 public static class WorkServices
 {
     public static IServiceCollection AddWorkServices(this IServiceCollection services) =>
-        services.AddSingleton<ClockService>().AddSingleton<TimeEntryService>().AddSingleton<WeekService>().AddSingleton<AdminService>().AddSingleton<PersonalDataService>();
+        services.AddSingleton<ClockService>().AddSingleton<TimeEntryService>().AddSingleton<WeekService>().AddSingleton<AdminService>().AddSingleton<PersonalDataService>()
+            .AddSingleton<ReferenceFileService>();
 }

@@ -17,7 +17,8 @@ public sealed class IsolatedModeTests
     {
         var settings = FakeOidcProvider.Settings(localLogin: false);
         settings["SUITE_INTERNAL_URL"] = "http://portal.example.test";
-        settings["SUITE_DIRECTORY_URL"] = "http://directory.example.test";
+        settings["SUITE_DIRECTORY_URL"] = "http://customers.example.test, http://directory.example.test";
+        settings["SUITE_PROJECTS_URL"] = "http://projects.example.test";
         settings["ISOLATED_MODE"] = value;
         return settings;
     }
@@ -29,11 +30,13 @@ public sealed class IsolatedModeTests
     public void Isolated_mode_wins_over_the_other_settings_and_false_changes_nothing()
     {
         var s = Load(Everything());
-        Assert.Equal((true, false, true, false, false, false, "", ""), (s.Isolated, s.Enabled, s.LocalLogin, s.SuiteBarEnabled, s.DirectoryEnabled, s.KeepsTokens, s.SuiteUrl, s.DirectoryUrl));
-        Assert.Equal(["AUTH_LOCAL_LOGIN", "OIDC_CLIENT_SECRET", "OIDC_ISSUER", "OIDC_PROVIDER_NAME", "SUITE_DIRECTORY_URL", "SUITE_INTERNAL_URL", "SUITE_URL"], s.Ignored.Order());
+        Assert.Equal((true, false, true, false, false, false, false, "", 0, ""),
+            (s.Isolated, s.Enabled, s.LocalLogin, s.SuiteBarEnabled, s.DirectoryEnabled, s.ProjectsEnabled, s.KeepsTokens, s.SuiteUrl, s.DirectoryUrls.Count, s.ProjectsUrl));
+        Assert.Equal(["AUTH_LOCAL_LOGIN", "OIDC_CLIENT_SECRET", "OIDC_ISSUER", "OIDC_PROVIDER_NAME", "SUITE_DIRECTORY_URL", "SUITE_INTERNAL_URL", "SUITE_PROJECTS_URL", "SUITE_URL"],
+            s.Ignored.Order());
 
         var off = Load(Everything("false"));
-        Assert.Equal((false, true, false, true, true), (off.Isolated, off.Enabled, off.LocalLogin, off.SuiteBarEnabled, off.DirectoryEnabled));
+        Assert.Equal((false, true, false, true, true, true), (off.Isolated, off.Enabled, off.LocalLogin, off.SuiteBarEnabled, off.DirectoryEnabled, off.ProjectsEnabled));
         Assert.Contains("ISOLATED_MODE must be true or false", Assert.Throws<InvalidOperationException>(() => Load(Everything("ture"))).Message, StringComparison.Ordinal);
     }
 
@@ -76,7 +79,7 @@ public sealed class IsolatedModeTests
         var address = new Uri($"http://127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}/");
         await using var app = await WebApp.StartAsync(settings: Everything());
         var clients = app.Services.GetRequiredService<IHttpClientFactory>();
-        foreach (var name in new[] { SuiteBarClient.HttpClientName, "a client added later" })
+        foreach (var name in new[] { SuiteBarClient.HttpClientName, SuiteDirectory.HttpClientName, SuiteProjects.HttpClientName, "a client added later" })
         {
             using var client = clients.CreateClient(name);
             var refused = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync(address));

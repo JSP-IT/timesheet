@@ -89,7 +89,15 @@ namespace Timesheet.Migrations.Sqlite
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SourceId")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("SourceName")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceTitle")
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
@@ -167,6 +175,22 @@ namespace Timesheet.Migrations.Sqlite
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SourceApp")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceId")
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("Uid")
                         .HasColumnType("TEXT");
 
@@ -178,6 +202,9 @@ namespace Timesheet.Migrations.Sqlite
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("Uid")
+                        .IsUnique();
+
+                    b.HasIndex("SourceApp", "SourceId")
                         .IsUnique();
 
                     b.ToTable("Projects");

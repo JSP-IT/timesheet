@@ -98,7 +98,15 @@ namespace Timesheet.Migrations.Postgres
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<string>("SourceId")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
                     b.Property<string>("SourceName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("SourceTitle")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
@@ -180,6 +188,22 @@ namespace Timesheet.Migrations.Postgres
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("SourceApp")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<string>("SourceId")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("SourceTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("SourceUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<Guid>("Uid")
                         .HasColumnType("uuid");
 
@@ -191,6 +215,9 @@ namespace Timesheet.Migrations.Postgres
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("Uid")
+                        .IsUnique();
+
+                    b.HasIndex("SourceApp", "SourceId")
                         .IsUnique();
 
                     b.ToTable("Projects");

@@ -29,9 +29,11 @@ public sealed record ExportTeam(int Id, Guid Uid, string Name, bool Active, IRea
 
 public sealed record ExportMember(string User, bool Lead);
 
-public sealed record ExportCustomer(int Id, Guid Uid, string Name, string? BusinessId, bool Active, string? SourceApp, string? SourceName, string? SourceUrl);
+public sealed record ExportCustomer(int Id, Guid Uid, string Name, string? BusinessId, bool Active, string? SourceApp, string? SourceName, string? SourceUrl,
+    string? SourceId = null, string? SourceTitle = null);
 
-public sealed record ExportProject(int Id, Guid Uid, string Name, string? Code, int? CustomerId, bool BillableByDefault, bool Active);
+public sealed record ExportProject(int Id, Guid Uid, string Name, string? Code, int? CustomerId, bool BillableByDefault, bool Active,
+    string? SourceApp = null, string? SourceId = null, string? SourceTitle = null, string? SourceUrl = null);
 
 public sealed record ExportEntry(int Id, Guid Uid, string User, DateOnly Date, DateTime? Start, DateTime? End, int Minutes, string TimeZone, int? ProjectId,
     string Description, bool Billable, DateTime CreatedAt, DateTime UpdatedAt, int Version);
@@ -94,8 +96,9 @@ public static partial class SuiteExportData
             new(settings.OrganizationName, settings.TimeZoneId),
             [.. teams.Select(t => new ExportTeam(t.Id, t.Uid, t.Name, t.IsActive,
                 [.. t.Members.Where(m => known.Contains(m.UserId)).OrderBy(m => m.UserId).Select(m => new ExportMember(Ref(m.UserId), m.IsLead))]))],
-            [.. customers.Select(c => new ExportCustomer(c.Id, c.Uid, c.Name, c.BusinessId, c.IsActive, c.SourceApp, c.SourceName, c.SourceUrl))],
-            [.. projects.Select(p => new ExportProject(p.Id, p.Uid, p.Name, p.Code, p.Customer is { IsDemo: false } c ? c.Id : null, p.BillableByDefault, p.IsActive))],
+            [.. customers.Select(c => new ExportCustomer(c.Id, c.Uid, c.Name, c.BusinessId, c.IsActive, c.SourceApp, c.SourceName, c.SourceUrl, c.SourceId, c.SourceTitle))],
+            [.. projects.Select(p => new ExportProject(p.Id, p.Uid, p.Name, p.Code, p.Customer is { IsDemo: false } c ? c.Id : null, p.BillableByDefault, p.IsActive,
+                p.SourceApp, p.SourceId, p.SourceTitle, p.SourceUrl))],
             [.. entries.Select(e => new ExportEntry(e.Id, e.Uid, Ref(e.UserId), e.WorkDate, e.StartUtc, e.EndUtc, e.Minutes, e.TimeZoneId,
                 e.Project is { IsDemo: false } p ? p.Id : null, e.Description, e.IsBillable, e.CreatedUtc, e.UpdatedUtc, e.Version))],
             [.. weeks.Select(s => new ExportWeek(s.Id, s.Uid, Ref(s.UserId), s.Monday, s.Status, s.SubmittedUtc, s.Version,
@@ -179,6 +182,8 @@ public static partial class SuiteExportData
         {
             Check(Fits(c.Name, 1, 200) && Fits(c.BusinessId, 0, 50) && Fits(c.SourceApp, 0, 40) && Fits(c.SourceName, 0, 200), $"customer {c.Id}: a text is empty or too long");
             Check(c.SourceUrl is null || (c.SourceUrl.Length <= 500 && IsHttpUrl(c.SourceUrl)), $"customer {c.Id}: sourceUrl must be an http or https address");
+            // Documents from version 0.2.0 or earlier have no sourceId.
+            Check(Fits(c.SourceTitle, 0, 200) && (c.SourceId is null || (SuiteIds.IsId(c.SourceId) && SuiteIds.IsApp(c.SourceApp))), $"customer {c.Id}: sourceId or sourceTitle is not valid");
         }
         Check(data.Customers.DistinctBy(c => c.Name).Count() == data.Customers.Count, "customers: two have the same name");
 
@@ -188,7 +193,12 @@ public static partial class SuiteExportData
         {
             Check(Fits(p.Name, 1, 200) && Fits(p.Code, 1, 30), $"project {p.Id}: name or code is not valid");
             Check(p.CustomerId is not { } customer || customers.Contains(customer), $"project {p.Id}: customerId is unknown");
+            Check(p.SourceApp is null ? p.SourceId is null && p.SourceTitle is null && p.SourceUrl is null : SuiteIds.IsApp(p.SourceApp) && SuiteIds.IsId(p.SourceId) && Fits(p.SourceTitle, 0, 200),
+                $"project {p.Id}: sourceApp, sourceId or sourceTitle is not valid");
+            Check(p.SourceUrl is null || (p.SourceUrl.Length <= 500 && IsHttpUrl(p.SourceUrl)), $"project {p.Id}: sourceUrl must be an http or https address");
         }
+        var links = data.Projects.Where(p => p.SourceApp is not null).Select(p => (p.SourceApp, p.SourceId)).ToList();
+        Check(links.Distinct().Count() == links.Count, "projects: two are linked to the same project");
         var codes = data.Projects.Select(p => p.Code).OfType<string>().ToList();
         Check(codes.Distinct().Count() == codes.Count, "projects: two have the same code");
 
@@ -316,6 +326,8 @@ public static partial class SuiteExportData
             SourceApp = c.SourceApp,
             SourceName = c.SourceName,
             SourceUrl = c.SourceUrl,
+            SourceId = c.SourceId,
+            SourceTitle = c.SourceTitle,
         }));
         db.Projects.AddRange(data.Projects.Select(p => new Project
         {
@@ -326,6 +338,10 @@ public static partial class SuiteExportData
             CustomerId = p.CustomerId,
             BillableByDefault = p.BillableByDefault,
             IsActive = p.Active,
+            SourceApp = p.SourceApp,
+            SourceId = p.SourceId,
+            SourceTitle = p.SourceTitle,
+            SourceUrl = p.SourceUrl,
         }));
         db.TimeEntries.AddRange(data.Entries.Select(e => new TimeEntry
         {

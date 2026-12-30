@@ -39,7 +39,8 @@ internal static class Organisation
             Code = "WEB",
             CustomerName = "Northwind",
             BillableByDefault = true,
-            CustomerSource = new("Northwind", "1234567-8", "contract-reminder", "Contracts", "https://contracts.old.example/partners/3"),
+            CustomerSource = new("Northwind", "1234567-8", "contract-reminder", "Contracts", "https://contracts.old.example/partners/3", "partner:3"),
+            Source = new("project:5", "Website renewal", "P-2027-005", true, "https://projects.old.example/projects/5", null),
         });
         await app.Admin.SaveProjectAsync(ada, null, new() { Name = "Old", IsActive = false });
         var project = (await app.Admin.ProjectsAsync(openOnly: true)).Single().Id;
@@ -254,6 +255,12 @@ public sealed partial class SuiteExportTests : IAsyncLifetime
             ("data.projects.0.customerId", "77", "customerId"),
             ("data.projects.1.code", "\"WEB\"", "same code"),
             ("data.customers.0.sourceUrl", "\"javascript:alert(1)\"", "sourceUrl"),
+            ("data.customers.0.sourceId", "\"partner 3\"", "sourceId"),
+            ("data.customers.0.sourceApp", "null", "sourceId"),
+            ("data.projects.0.sourceId", "null", "sourceId"),
+            ("data.projects.0.sourceApp", "null", "sourceApp"),
+            ("data.projects.0.sourceUrl", "\"javascript:alert(1)\"", "sourceUrl"),
+            ("data.projects.1", """{"id": 2, "uid": "9b0c1b1e-3d55-4a57-9a35-2f6a6a4f1f10", "name": "Twin", "code": null, "customerId": null, "billableByDefault": false, "active": true, "sourceApp": "project-management", "sourceId": "project:5"}""", "same project"),
             ("data.teams.0.members.0.user", "\"nobody\"", "member"),
             ("data.weeks.0.status", "\"open\"", "status"),
             ("data.weeks.0.status", "\"lost\"", "status"),
@@ -287,6 +294,24 @@ public sealed partial class SuiteExportTests : IAsyncLifetime
         }
         await using var db = await fresh.DbAsync();
         Assert.False(await db.Users.AnyAsync());
+    }
+
+    [Fact]
+    public async Task A_document_from_before_the_links_is_still_imported()
+    {
+        var document = await Organisation.ExportAsync(old);
+        foreach (var (list, fields) in new[] { ("customers", new[] { "sourceId", "sourceTitle" }), ("projects", ["sourceApp", "sourceId", "sourceTitle", "sourceUrl"]) })
+        {
+            foreach (var row in document["data"]![list]!.AsArray())
+            {
+                Assert.All(fields, f => Assert.True(row!.AsObject().Remove(f)));
+            }
+        }
+        Assert.Empty((await Organisation.ImportAsync(fresh, document)).Blocking);
+        await using var db = await fresh.DbAsync();
+        var customer = await db.Customers.SingleAsync();
+        Assert.Equal(("contract-reminder", "https://contracts.old.example/partners/3", null), (customer.SourceApp, customer.SourceUrl, customer.SourceId));
+        Assert.All(await db.Projects.ToListAsync(), p => Assert.Null(p.SourceApp));
     }
 
     [Fact]
@@ -359,7 +384,8 @@ public sealed class SuiteDataEndpointTests
             ["contract"] = 1,
             ["exportId"] = "3f0c6b9e",
             ["document"] = await Organisation.ExportAsync(old),
-            ["urlRewrites"] = new JsonArray(new JsonObject { ["from"] = "https://contracts.old.example", ["to"] = "https://contracts.new.example" }),
+            ["urlRewrites"] = new JsonArray(new JsonObject { ["from"] = "https://contracts.old.example", ["to"] = "https://contracts.new.example" },
+                new JsonObject { ["from"] = "https://projects.old.example", ["to"] = "https://projects.new.example" }),
         };
         body["document"]!["formatVersion"] = 2;
         Assert.Equal("unsupported_format", (string?)(await JsonAsync(HttpMethod.Post, SuiteData.ImportPath, body: body, status: 400))["error"]);
@@ -382,6 +408,9 @@ public sealed class SuiteDataEndpointTests
 
         var export = await JsonAsync(HttpMethod.Get, SuiteData.ExportPath);
         Assert.Equal("https://contracts.new.example/partners/3", (string?)export["data"]!["customers"]![0]!["sourceUrl"]);
+        var website = export["data"]!["projects"]![0]!;
+        Assert.Equal(("project-management", "project:5", "Website renewal", "https://projects.new.example/projects/5"),
+            ((string?)website["sourceApp"], (string?)website["sourceId"], (string?)website["sourceTitle"], (string?)website["sourceUrl"]));
         await using var db = await app.DbAsync();
         Assert.Equal(["suite.demo_added", "suite.imported", "suite.exported"], await db.AuditEntries.Where(a => a.Action.StartsWith("suite.")).OrderBy(a => a.Id).Select(a => a.Action).ToListAsync());
         // The sign-ins here come after the imported trail and are kept.
@@ -445,7 +474,7 @@ public sealed class SuiteDataEndpointTests
         directory.Answer(HttpStatusCode.OK, Answer);
         var found = await client.SearchAsync(principal, " north & co ", "fi");
         Assert.Null(found.Problem);
-        Assert.Equal([new("Northwind Oy", "1234567-8", "contract-reminder", "Contracts", "https://contracts.example.com/partners/3"), new("Bad link Oy", "", "contract-reminder", "Contracts", null)], found.Customers);
+        Assert.Equal([new("Northwind Oy", "1234567-8", "contract-reminder", "Contracts", "https://contracts.example.com/partners/3", "partner:3"), new("Bad link Oy", "", "contract-reminder", "Contracts", null, "partner:5")], found.Apps.Single().Customers);
         var request = Assert.Single(directory.Requests);
         Assert.Equal(("http://contracts.example.test/api/suite/directory?q=north%20%26%20co&limit=20", "Bearer token-of-ada", "fi"), (request.Url.AbsoluteUri, request.Authorization, request.Language));
 
@@ -463,8 +492,8 @@ public sealed class SuiteDataEndpointTests
 
         // The customer keeps where it came from; the search is on the page only with the setting.
         var admin = app.Services.GetRequiredService<AdminService>();
-        await admin.SaveProjectAsync(Actor.For(ada), null, new() { Name = "Website", CustomerName = "Northwind Oy", CustomerSource = found.Customers[0] });
-        await admin.SaveProjectAsync(Actor.For(ada), null, new() { Name = "Other", CustomerName = "Typed Oy", CustomerSource = found.Customers[0] });
+        await admin.SaveProjectAsync(Actor.For(ada), null, new() { Name = "Website", CustomerName = "Northwind Oy", CustomerSource = found.Apps[0].Customers[0] });
+        await admin.SaveProjectAsync(Actor.For(ada), null, new() { Name = "Other", CustomerName = "Typed Oy", CustomerSource = found.Apps[0].Customers[0] });
         var page = await (await app.SignInAsync(ada)).GetStringAsync("/admin/projects");
         Assert.Contains("href=\"https://contracts.example.com/partners/3\">Contract Reminder</a>", page, StringComparison.Ordinal);
         Assert.Contains("p-find", page, StringComparison.Ordinal);

@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -65,6 +67,16 @@ public sealed class TestApp : IAsyncDisposable
     {
         var name = await CreateDatabaseAsync();
         return new(Provider(name), name);
+    }
+
+    /// <summary>The services on a database that has only the migrations up to the given one, as an earlier version left it.</summary>
+    public static async Task<TestApp> CreateAtAsync(string migration)
+    {
+        var name = NewName();
+        var app = new TestApp(Provider(name), name);
+        await using var db = await app.DbAsync();
+        await db.GetService<IMigrator>().MigrateAsync(migration);
+        return app;
     }
 
     /// <summary>A migrated, empty database for the caller to delete with <see cref="DropDatabaseAsync"/>.</summary>

@@ -48,6 +48,11 @@ public sealed class Customer
 
     public string? SourceUrl { get; set; }
 
+    /// <summary>The customer's id in that app and its name there at that moment. Null for one copied by version 0.2.0 or earlier.</summary>
+    public string? SourceId { get; set; }
+
+    public string? SourceTitle { get; set; }
+
     public bool IsDemo { get; set; }
 }
 
@@ -71,6 +76,18 @@ public sealed class Project
     public bool BillableByDefault { get; set; }
 
     public bool IsActive { get; set; } = true;
+
+    /// <summary>
+    /// The project of another suite app that this one is linked to, or null: the app, the id there, its name at that moment
+    /// and its page. One project there is linked to at most one here.
+    /// </summary>
+    public string? SourceApp { get; set; }
+
+    public string? SourceId { get; set; }
+
+    public string? SourceTitle { get; set; }
+
+    public string? SourceUrl { get; set; }
 
     public bool IsDemo { get; set; }
 }

@@ -24,9 +24,9 @@ The tests run on PostgreSQL too: see [CONTRIBUTING.md](../CONTRIBUTING.md).
   `Suite/OutboundGate.cs` (set in `Program.cs`). Never make an `HttpClient` by hand. The handlers of single sign-on have
   clients of their own, so they are not registered at all when `ISOLATED_MODE=true`. `IsolatedModeTests` checks this.
 - **Data**: the app owns time entries, weeks and approvals, projects, teams and its own customers. It has no shared
-  database and never writes to another app. A customer from another app is copied once with a link to it; there is
-  no two-way synchronization. If the app ever sends records to another app, it must go one way, with stable ids and an
-  idempotency key.
+  database and never writes to another app. A customer or a project from another app is copied once with a link to
+  it, or only linked; there is no two-way synchronization, and linking never touches entries, weeks or approvals. If the
+  app ever sends records to another app, it must go one way, with stable ids and an idempotency key.
 - **Integrations are optional**, off without their setting, and never advertised before they exist. When the other app is
   away, the page says so and the work goes on.
 - **Rules and permissions** belong in `src/Timesheet/Work`, checked on the server for every action, never only in a page.

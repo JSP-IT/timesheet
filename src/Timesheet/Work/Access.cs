@@ -44,6 +44,20 @@ public static class Access
                 || u.Memberships.Any(m => m.Team.IsActive && m.Team.Members.Any(lead => lead.UserId == me && lead.IsLead)));
     }
 
+    /// <summary>
+    /// The people whose approved time the actor may give to other apps: an administrator everyone's; a supervisor that of
+    /// the active teams they lead, themselves among them. Empty for others, and for a supervisor who leads no team.
+    /// </summary>
+    public static IQueryable<User> TeamPeople(TimesheetDbContext db, Actor actor)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(actor);
+        var me = actor.UserId;
+        return actor.IsAdmin ? db.Users
+            : actor.Role < UserRole.Supervisor ? db.Users.Where(u => false)
+            : db.Users.Where(u => u.Memberships.Any(m => m.Team.IsActive && m.Team.Members.Any(lead => lead.UserId == me && lead.IsLead)));
+    }
+
     /// <summary>Refuses a person the actor may not see, with the same answer as for one that does not exist.</summary>
     public static async Task<User> RequireVisibleAsync(TimesheetDbContext db, Actor actor, int userId, CancellationToken ct) =>
         await VisiblePeople(db, actor).AsNoTracking().SingleOrDefaultAsync(u => u.Id == userId, ct) ?? throw new WorkException("not_found");

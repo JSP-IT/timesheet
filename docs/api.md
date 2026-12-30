@@ -18,6 +18,8 @@ They exist only when [single sign-on](../README.md#single-sign-on) is on and ans
 | `GET /api/suite/feed` | any | What began to wait for the person on a day, and what others did |
 | `GET /api/suite/agenda` | any | What waits for the person, over a period |
 | `GET /api/suite/notifications` | any | What needs the person's attention |
+| `GET /api/suite/project-hours` | any | Sums of the time of linked projects, for Project Management |
+| `GET /api/suite/billable-time` | supervisor, admin | Approved billable entries, for Invoicing |
 | `GET /api/suite/demo` | any | Whether there is example data |
 | `POST /api/suite/demo`, `DELETE /api/suite/demo` | admin | Adds or removes example data |
 | `GET /api/suite/export` | admin | Everything the organisation has in the app |
@@ -36,7 +38,7 @@ An error is a problem document (`application/problem+json`) with a stable `error
 | --- | --- | --- |
 | 400 | `validation` | A parameter is not valid. |
 | 401 | `unauthorized`, `invalid_token` | The token is missing or not valid. |
-| 403 | `forbidden` | No role in this app, a closed account, or the endpoint needs an administrator. |
+| 403 | `forbidden` | No role in this app, a closed account, or the endpoint needs a higher role. |
 | 413 | `too_large` | The import is larger than 64 MB. |
 | 503 | `unavailable` | The keys of the single sign-on provider cannot be read. |
 
@@ -94,6 +96,103 @@ At most 100 items, the newest first.
 A notification disappears when it no longer applies. The same week needing attention again has the same `id` and a
 later `time`.
 
+## Links to other apps
+
+From the version after 0.2.0. A project can be linked to a project of Project Management, and a customer to a customer of
+Customer Management, Quotation Calculator or Contract Reminder. The endpoints below use these ids:
+
+| Record | `app` and `id` when it is linked | Otherwise |
+| --- | --- | --- |
+| Project | `project-management`, `project:5` | `timesheet`, `timesheet-project:12` |
+| Customer | `customer-management`, `customer:12`, or the id in the app it was found in | `timesheet`, `timesheet-customer:7` |
+| Entry | | `entry:<uid>`, which never changes, also not in an export and import |
+
+A customer that was found in another app with version 0.2.0 or earlier has no id until it is found or linked again, so
+it goes by Timesheet's own id. `name`, `code` and `businessId` are those in Timesheet; a missing one is an empty string.
+
+Project Management, Customer Management and Invoicing have not been released yet.
+
+## Hours of a project
+
+`GET /api/suite/project-hours?ids=project:5,project:6`, with 1 to 50 ids of Project Management. Only sums, never entries or
+people:
+
+```json
+{
+  "contract": 1,
+  "app": "timesheet",
+  "scope": "all",
+  "items": [
+    { "project": "project:5", "minutes": 5430, "approvedMinutes": 4800, "billableMinutes": 5100, "lastDate": "2027-01-29" }
+  ]
+}
+```
+
+- `scope` tells whose time is in the sums: `all` for administrators, `team` for a supervisor who leads a team, themselves
+  included, and `own` for everyone else.
+- A project that is not linked is left out. A linked one without hours has zeros and `lastDate` `null`.
+- `approvedMinutes` counts weeks that are approved now. A running timer is not counted.
+
+## Billable time
+
+`GET /api/suite/billable-time?from=2027-01-01&to=2027-01-31&project=project:5&customer=customer:12` gives the billable
+entries of weeks that are approved now. Administrators get everybody's and supervisors those of the active teams they lead;
+others get 403.
+
+```json
+{
+  "contract": 1,
+  "app": "timesheet",
+  "name": "Timesheet",
+  "more": false,
+  "items": [
+    {
+      "id": "entry:9b0c1b1e-3d55-4a57-9a35-2f6a6a4f1f10",
+      "version": 3,
+      "date": "2027-01-11",
+      "minutes": 450,
+      "person": "Aino Example",
+      "description": "Painting",
+      "project": { "id": "project:5", "app": "project-management", "code": "P-2027-005", "name": "Club room renovation" },
+      "customer": { "id": "customer:12", "app": "customer-management", "name": "Asunto Oy Koivurinne", "businessId": "1234567-8" }
+    }
+  ]
+}
+```
+
+- `from` and `to` are required, both included, at most 366 days. `project` and `customer` are optional.
+- `ids` with 1 to 50 entry ids gives those entries, and the other parameters are then not used. An entry that is gone, is not
+  approved any more or is not for this person is left out without telling which.
+- At most 1000 entries, by day. `more` tells that there were more: ask for a shorter period.
+- `version` grows whenever the entry changes. A week must be reopened for that, and the entry is not given before the week is
+  approved again.
+- `customer` is `null` for work without a customer.
+- **`customer=customer:12` means Customer Management's customer 12.** Quotation Calculator has ids of the same form, so its
+  customers are not found with this parameter; they are in the answer without it, with `app` `quotation-calculator`.
+- Nothing else is given of the person or the day: no address, times of day, notes or prices.
+
+## Project reference file
+
+Under **Projects**, *Project reference file* gives an administrator a file `project-references.json` for Mileage Tracker, of
+the format `business-suite/project-references`, version 1. It is shown with single sign-on.
+
+```json
+{
+  "format": "business-suite/project-references",
+  "version": 1,
+  "app": "timesheet",
+  "exportedAt": "2027-01-29T12:00:00Z",
+  "customers": [ { "app": "customer-management", "id": "customer:12", "name": "Asunto Oy Koivurinne" } ],
+  "projects": [
+    { "app": "timesheet", "id": "timesheet-project:12", "code": "WEB", "name": "Website", "customer": { "app": "customer-management", "id": "customer:12" } }
+  ]
+}
+```
+
+- UTF-8, at most 2 MB, 5000 customers and 5000 projects. The customer of a chosen project is in the file too.
+- Closed projects and customers and example data cannot be chosen.
+- The audit log tells who made a file and how many records it had.
+
 ## Example data
 
 `POST /api/suite/demo?tz=Europe/Helsinki` adds a team of three fictitious people with projects and three weeks of time,
@@ -112,7 +211,7 @@ signed in for the first time, add the example data again.
 | `users` | `ref`, `email`, `name`, `active` and `prefs` (`locale`, `timeZone`) |
 | `data.settings` | `organizationName`, `timeZone` |
 | `data.teams` | With `members`: `user` (a `ref`) and `lead` |
-| `data.customers`, `data.projects` | As on the projects page, with the customer's source in another app |
+| `data.customers`, `data.projects` | As on the projects page, with the links to other apps: `sourceApp`, `sourceId`, `sourceTitle` and `sourceUrl`, and the customer's `sourceName`. The ids and titles, and the links of projects, are from the version after 0.2.0; a document without them is still imported. |
 | `data.entries` | `date`, `start` and `end` in UTC or null, `minutes`, `timeZone`, `projectId`, `description`, `billable` |
 | `data.weeks` | `monday`, `status` and the approval `steps` |
 | `data.audit` | The audit log, except the exports, imports and example data of this installation |
@@ -127,7 +226,7 @@ checked first, and nothing is written if anything is wrong.
 - People are matched by email address. New ones get the role *Employee* and no password; their role comes at the first
   sign-in.
 - Records keep their ids. People do not, and the audit log is changed to match.
-- `urlRewrites` apply to the customers' links to other apps.
+- `urlRewrites` apply to the links of customers and projects to other apps.
 
 | Status | `error` | When |
 | --- | --- | --- |

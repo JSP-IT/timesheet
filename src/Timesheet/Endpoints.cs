@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
 using Timesheet.Auth;
 using Timesheet.Core;
@@ -53,6 +55,8 @@ public static class Endpoints
 
         app.MapGet("/people/{userId:int}/personal-data.json", PersonalDataAsync).RequireAuthorization();
 
+        app.MapPost("/admin/references.json", ReferencesAsync).RequireAuthorization();
+
         app.MapGet("/reports/{userId:int}/{week}.{format}", async (int userId, string week, string format, ClaimsPrincipal principal,
             AccountService accounts, WeekService weeks, IDbContextFactory<TimesheetDbContext> dbFactory, CancellationToken ct) =>
         {
@@ -84,6 +88,35 @@ public static class Endpoints
         try
         {
             return Results.File(await data.ExportAsync(await accounts.ActorAsync(principal, ct), userId, ct), "application/json", $"personal-data-{userId}.json");
+        }
+        catch (WorkException)
+        {
+            return Results.NotFound();
+        }
+    }
+
+    /// <summary>The project reference file. It belongs to the suite's features, so without single sign-on there is none.</summary>
+    private static async Task<IResult> ReferencesAsync(HttpContext context, IAntiforgery antiforgery, SuiteSettings suite, AccountService accounts, ReferenceFileService references)
+    {
+        if (!suite.Enabled)
+        {
+            return Results.NotFound();
+        }
+        // Read first: every customer and project may be chosen, which is more fields than a form has by default.
+        await context.Request.ReadFormAsync(new FormOptions { ValueCountLimit = 10 * ReferenceFileService.MaxRecords }, context.RequestAborted);
+        if (!await antiforgery.IsRequestValidAsync(context))
+        {
+            return Results.BadRequest();
+        }
+        List<int> Numbers(string name) => [.. context.Request.Form[name].Select(v => int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0)];
+        try
+        {
+            var file = await references.ExportAsync(await accounts.ActorAsync(context.User, context.RequestAborted), Numbers("customer"), Numbers("project"), context.RequestAborted);
+            return Results.File(file, "application/json", "project-references.json");
+        }
+        catch (WorkException e) when (e.Key is "references_none" or "references_too_many")
+        {
+            return Results.LocalRedirect("/admin/references?refused=" + e.Key);
         }
         catch (WorkException)
         {

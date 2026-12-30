@@ -12,7 +12,8 @@ public sealed class SuiteSettings
 
     /// <summary>The settings that isolated mode ignores, for the note in the log.</summary>
     private static readonly string[] Outbound =
-        ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE", "OIDC_PROVIDER_NAME", "SUITE_URL", "SUITE_INTERNAL_URL", "SUITE_DIRECTORY_URL"];
+        ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE", "OIDC_PROVIDER_NAME", "SUITE_URL", "SUITE_INTERNAL_URL", "SUITE_DIRECTORY_URL",
+            "SUITE_PROJECTS_URL"];
 
     /// <summary>ISOLATED_MODE: the app opens no outbound connections at all and works with its own accounts.</summary>
     public bool Isolated { get; init; }
@@ -39,8 +40,11 @@ public sealed class SuiteSettings
     /// <summary>The dashboard's address for calls from the server, or empty to call <see cref="SuiteUrl"/>.</summary>
     public string SuiteInternalUrl { get; init; } = "";
 
-    /// <summary>The internal address of the app whose customers can be looked up (SUITE_DIRECTORY_URL), or empty.</summary>
-    public string DirectoryUrl { get; init; } = "";
+    /// <summary>The internal addresses of the apps whose customers can be looked up (SUITE_DIRECTORY_URL, separated by commas), in the order they are shown.</summary>
+    public IReadOnlyList<string> DirectoryUrls { get; init; } = [];
+
+    /// <summary>The internal address of Project Management, whose projects can be linked (SUITE_PROJECTS_URL), or empty.</summary>
+    public string ProjectsUrl { get; init; } = "";
 
     /// <summary>The public base URL of the app without a trailing slash, or empty.</summary>
     public string PublicUrl { get; init; } = "";
@@ -51,11 +55,14 @@ public sealed class SuiteSettings
     /// <summary>The bell and the administrators' messages are shown: SUITE_URL is set and single sign-on is on.</summary>
     public bool SuiteBarEnabled => Enabled && SuiteUrl.Length > 0;
 
-    /// <summary>Customers can be looked up in another app: SUITE_DIRECTORY_URL is set and single sign-on is on.</summary>
-    public bool DirectoryEnabled => Enabled && DirectoryUrl.Length > 0;
+    /// <summary>Customers can be looked up in other apps: SUITE_DIRECTORY_URL is set and single sign-on is on.</summary>
+    public bool DirectoryEnabled => Enabled && DirectoryUrls.Count > 0;
+
+    /// <summary>Projects can be looked up in Project Management: SUITE_PROJECTS_URL is set and single sign-on is on.</summary>
+    public bool ProjectsEnabled => Enabled && ProjectsUrl.Length > 0;
 
     /// <summary>A single sign-on session keeps its tokens on the server, for the calls above.</summary>
-    public bool KeepsTokens => SuiteBarEnabled || DirectoryEnabled;
+    public bool KeepsTokens => SuiteBarEnabled || DirectoryEnabled || ProjectsEnabled;
 
     public string SuiteApiUrl => SuiteInternalUrl.Length > 0 ? SuiteInternalUrl : SuiteUrl;
 
@@ -111,7 +118,9 @@ public sealed class SuiteSettings
             AllowLocalLogin = Flag("AUTH_LOCAL_LOGIN", true),
             SuiteUrl = Url("SUITE_URL"),
             SuiteInternalUrl = Url("SUITE_INTERNAL_URL"),
-            DirectoryUrl = Url("SUITE_DIRECTORY_URL"),
+            DirectoryUrls = [.. Get("SUITE_DIRECTORY_URL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(url => Checked("SUITE_DIRECTORY_URL", url)).Distinct(StringComparer.Ordinal)],
+            ProjectsUrl = Url("SUITE_PROJECTS_URL"),
             PublicUrl = Url("PUBLIC_URL"),
         };
         if (settings.Enabled && settings.PublicUrl.Length == 0)
@@ -145,9 +154,11 @@ public sealed class SuiteSettings
             }
         }
 
-        string Url(string key)
+        string Url(string key) => Checked(key, Get(key));
+
+        string Checked(string key, string value)
         {
-            var value = Get(key).TrimEnd('/');
+            value = value.TrimEnd('/');
             if (value.Length > 0 && !(Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)))
             {
                 errors.Add($"{key} must start with https:// or http://");

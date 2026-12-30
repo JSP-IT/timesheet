@@ -1,0 +1,74 @@
+@inject SuiteProjects Projects
+
+@* Finds a project in Project Management. One that a project here is already linked to cannot be chosen again. *@
+<div class="field">
+    <label for="m-find">@Label</label>
+    <div class="form-actions">
+        <input id="m-find" type="search" class="input" maxlength="@SuiteProjects.MaxQuery" @bind="query" />
+        <button id="m-search" type="button" class="btn btn-secondary" @onclick="FindAsync">@T["directory.search"]</button>
+    </div>
+    <div role="status">
+        @if (found?.Problem is { } problem)
+        {
+            <p class="hint">@T[problem]</p>
+        }
+        else if (found is { Projects.Count: 0 })
+        {
+            <p class="hint">@T["projects.none"]</p>
+        }
+        else if (found is not null)
+        {
+            <p class="hint">@T["projects.choose"]</p>
+        }
+    </div>
+    @if (found is { Projects.Count: > 0 })
+    {
+        <ul class="card-list" id="m-found">
+            @foreach (var project in found.Projects)
+            {
+                <li>
+                    @if (Taken.TryGetValue(project.Id, out var here))
+                    {
+                        <span>@Name(project)</span> <span class="hint">@T["projects.already", here]</span>
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn-ghost btn-sm" @onclick="() => PickAsync(project)">@Name(project)</button>
+                    }
+                    @if (project.Customer is { } customer)
+                    {
+                        <span class="hint">@customer.Name</span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+@code {
+    private string query = "";
+    private ProjectsResult? found;
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    /// <summary>The names of the projects here that are already linked, by the id in Project Management.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<string, string> Taken { get; set; } = new Dictionary<string, string>();
+
+    [Parameter]
+    public EventCallback<SuiteProject> OnPick { get; set; }
+
+    private static string Name(SuiteProject project) => project.Code is { } code ? $"{code} {project.Name}" : project.Name;
+
+    private async Task FindAsync() => found = await Projects.SearchAsync((await AuthState).User, query, Text.CurrentLanguage);
+
+    private Task PickAsync(SuiteProject project)
+    {
+        found = null;
+        return OnPick.InvokeAsync(project);
+    }
+}

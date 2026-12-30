@@ -1,0 +1,60 @@
+@inject SuiteDirectory Directory
+
+@* Finds a customer in the other apps of the suite. The results are grouped by app, in the order of the setting. *@
+<div class="field">
+    <label for="p-find">@Label</label>
+    <div class="form-actions">
+        <input id="p-find" type="search" class="input" maxlength="@SuiteDirectory.MaxQuery" @bind="query" />
+        <button id="p-search" type="button" class="btn btn-secondary" @onclick="FindAsync">@T["directory.search"]</button>
+    </div>
+    <div role="status">
+        @if (found is not null && found.Apps.All(a => a.Customers.Count == 0) && (found.Problem is null || found.Apps.Count > 0))
+        {
+            <p class="hint">@T["directory.none"]</p>
+        }
+        @if (found?.Problem is { } problem)
+        {
+            <p class="hint">@T[problem]</p>
+        }
+    </div>
+    @if (found is not null)
+    {
+        <div class="stack-sm" id="p-found">
+            @foreach (var app in found.Apps.Where(a => a.Customers.Count > 0))
+            {
+                var title = T["directory.found_in", SuiteApps.Known(app.App, Text.CurrentLanguage) ?? app.Name];
+                <div role="group" aria-label="@title">
+                    <p class="hint">@title</p>
+                    <div class="form-actions">
+                        @foreach (var customer in app.Customers)
+                        {
+                            <button type="button" class="btn btn-ghost btn-sm" @onclick="() => PickAsync(customer)">@customer.Name@(customer.BusinessId.Length > 0 ? $" ({customer.BusinessId})" : "")</button>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private string query = "";
+    private DirectoryResult? found;
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public EventCallback<DirectoryCustomer> OnPick { get; set; }
+
+    private async Task FindAsync() => found = await Directory.SearchAsync((await AuthState).User, query, Text.CurrentLanguage);
+
+    private Task PickAsync(DirectoryCustomer customer)
+    {
+        found = null;
+        return OnPick.InvokeAsync(customer);
+    }
+}
