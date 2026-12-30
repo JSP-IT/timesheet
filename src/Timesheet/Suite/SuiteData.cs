@@ -126,7 +126,11 @@ public static partial class SuiteData
             var users = Part<List<ExportUser>>(document, "users");
             var data = Part<ExportData>(document, "data");
             SuiteExportData.RequireRows(users, data);
-            data = data with { Customers = [.. data.Customers.Select(c => c with { SourceUrl = Rewrite(c.SourceUrl, rewrites) })] };
+            data = data with
+            {
+                Customers = [.. data.Customers.Select(c => c with { SourceUrl = Rewrite(c.SourceUrl, rewrites) })],
+                Projects = [.. data.Projects.Select(p => p with { SourceUrl = Rewrite(p.SourceUrl, rewrites) })],
+            };
             SuiteExportData.Validate(users, data);
 
             await using var db = await dbFactory.CreateDbContextAsync(ct);

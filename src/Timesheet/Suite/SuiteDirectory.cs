@@ -1,30 +1,31 @@
-using System.Net;
-using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Json;
 
 namespace Timesheet.Suite;
 
-/// <summary>A customer that another app of the suite knows.</summary>
-public sealed record DirectoryCustomer(string Name, string BusinessId, string SourceApp, string SourceName, string? Url);
+/// <summary>
+/// A customer that another app of the suite knows. Without <paramref name="SourceApp"/> only the details are known, not
+/// the record they are from.
+/// </summary>
+public sealed record DirectoryCustomer(string Name, string BusinessId, string? SourceApp, string? SourceName, string? Url, string? Id = null);
 
-/// <summary>The customers found, or the key of the message that tells why there is no answer.</summary>
-public sealed record DirectoryResult(IReadOnlyList<DirectoryCustomer> Customers, string? Problem = null);
+/// <summary>The customers that one app gave, with the app's name in the language of the search.</summary>
+public sealed record DirectoryApp(string App, string Name, IReadOnlyList<DirectoryCustomer> Customers);
+
+/// <summary>The customers found, by app, and the key of the message that tells what is missing.</summary>
+public sealed record DirectoryResult(IReadOnlyList<DirectoryApp> Apps, string? Problem = null);
 
 /// <summary>
-/// Looks customers up in the app at SUITE_DIRECTORY_URL (Quotation Calculator or Contract Reminder; integration
-/// contract 1), so that a customer is not typed twice. The call is made from the server with the person's own token,
-/// and the answer is untrusted: entries that do not fit are left out.
+/// Looks customers up in the apps at SUITE_DIRECTORY_URL (Customer Management, Quotation Calculator, Contract Reminder;
+/// integration contract 1), so that a customer is not typed twice. The apps are asked at the same time, and one that
+/// does not answer never hides the others.
 /// </summary>
-public sealed partial class SuiteDirectory(SuiteSettings suite, SuiteTokenStore tokens, IHttpClientFactory httpClients, ILogger<SuiteDirectory> logger)
+public sealed class SuiteDirectory(SuiteSettings suite, SuiteCalls calls)
 {
     public const string HttpClientName = "suite-directory";
     public const int MaxQuery = 100;
 
     private const int MaxResults = 20;
-    private const int MaxResponseBytes = 256 * 1024;
-
-    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     public bool Enabled => suite.DirectoryEnabled;
 
@@ -37,70 +38,23 @@ public sealed partial class SuiteDirectory(SuiteSettings suite, SuiteTokenStore 
         {
             return new([]);
         }
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(Timeout);
-        try
-        {
-            if (await tokens.AccessTokenAsync(user, timeout.Token) is not { } token)
-            {
-                return new([], "directory.sign_in");
-            }
-            using var request = new HttpRequestMessage(HttpMethod.Get, new Uri($"{suite.DirectoryUrl}/api/suite/directory?q={Uri.EscapeDataString(query)}&limit={MaxResults}"));
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            request.Headers.AcceptLanguage.Add(new StringWithQualityHeaderValue(language));
-            using var response = await httpClients.CreateClient(HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-            switch (response.StatusCode)
-            {
-                case HttpStatusCode.OK:
-                    await response.Content.LoadIntoBufferAsync(MaxResponseBytes, timeout.Token);
-                    using (var body = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(timeout.Token)))
-                    {
-                        return Parse(body.RootElement) is { } customers ? new(customers) : Unavailable("unexpected answer");
-                    }
-                case HttpStatusCode.Unauthorized:
-                    return new([], "directory.sign_in");
-                case HttpStatusCode.Forbidden:
-                    return new([], "directory.no_access");
-                default:
-                    return Unavailable(((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture));
-            }
-        }
-        catch (Exception e) when (e is HttpRequestException or JsonException || (e is OperationCanceledException && !ct.IsCancellationRequested))
-        {
-            return Unavailable(e.GetType().Name);
-        }
+        var answers = await Task.WhenAll(suite.DirectoryUrls.Select(url =>
+            calls.GetAsync(user, HttpClientName, $"{url}/api/suite/directory?q={Uri.EscapeDataString(query)}&limit={MaxResults}", language, Parse, ct)));
+        var found = answers.Select(a => a.Value).OfType<DirectoryApp>().ToList();
+        // An app where the person has no role is left out without a word, when another one answers.
+        var problems = answers.Select(a => a.Problem).OfType<SuiteCallProblem>().Where(p => found.Count == 0 || p != SuiteCallProblem.NoAccess).ToList();
+        return new(found, problems.Count == 0 ? null
+            : found.Count > 0 ? "directory.partial"
+            : problems.Contains(SuiteCallProblem.SignIn) ? "directory.sign_in"
+            : problems.Contains(SuiteCallProblem.Unavailable) ? "directory.unavailable" : "directory.no_access");
     }
 
     /// <summary>The entries that fit the contract and this app's own form, or null when the answer is something else.</summary>
-    internal static List<DirectoryCustomer>? Parse(JsonElement root)
-    {
-        static string? Line(JsonElement of, string name, int max) =>
-            of.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String && SuiteBarClient.Clean(value.GetString()!) is { } text && text.Length <= max ? text : null;
-
-        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("contract", out var contract) || contract.ValueKind != JsonValueKind.Number || contract.GetDouble() != 1
-            || Line(root, "app", 40) is not { Length: > 0 } app || Line(root, "name", 200) is not { Length: > 0 } source
-            || !root.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
-        {
-            return null;
-        }
-        var found = new List<DirectoryCustomer>();
-        foreach (var item in items.EnumerateArray().Take(MaxResults))
-        {
-            if (item.ValueKind == JsonValueKind.Object && Line(item, "name", 200) is { Length: > 0 } name)
-            {
-                var url = Line(item, "url", 500);
-                found.Add(new(name, Line(item, "businessId", 50) ?? "", app, source, SuiteExportData.IsHttpUrl(url) ? url : null));
-            }
-        }
-        return found;
-    }
-
-    private DirectoryResult Unavailable(string reason)
-    {
-        LogUnavailable(logger, reason);
-        return new([], "directory.unavailable");
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Customers could not be looked up in the other app: {Reason}")]
-    private static partial void LogUnavailable(ILogger logger, string reason);
+    internal static DirectoryApp? Parse(JsonElement root) =>
+        SuiteCalls.Items(root, MaxResults) is not var (app, source, items) ? null
+        : new(app, source, [.. from item in items
+                               let id = SuiteCalls.Line(item, "id", 80)
+                               let name = SuiteCalls.Line(item, "name", 200)
+                               where SuiteIds.IsId(id) && name is { Length: > 0 }
+                               select new DirectoryCustomer(name, SuiteCalls.Line(item, "businessId", 50) ?? "", app, source, SuiteCalls.Url(item), id)]);
 }

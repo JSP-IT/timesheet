@@ -1,0 +1,108 @@
+@page "/admin/customers"
+@inherits WorkPage
+@inject AdminService Admin
+@inject SuiteDirectory Directory
+@inject SuiteSettings Suite
+@inject NavigationManager Navigation
+
+<PageTitle>@T["nav.customers"] – @T["app.name"]</PageTitle>
+<div class="page-head">
+    <div><h1>@T["nav.customers"]</h1><p>@T["customers.subtitle"]</p></div>
+    <a href="/admin/references">@T["references.title"]</a>
+</div>
+
+<Ready>
+<div class="stack">
+    @if (Message is not null)
+    {
+        <div class="alert alert-error" role="alert">@Message</div>
+    }
+    @if (Edited is { } edited)
+    {
+        <section class="card card-body stack" id="c-link" aria-labelledby="c-link-title">
+            <h2 id="c-link-title">@T["customers.link_title", edited.Name]</h2>
+            @if (edited.SourceApp is not null)
+            {
+                <p>@T["projects.linked_to"] <SourceLink App="@edited.SourceApp" Name="@edited.SourceName" Title="@edited.SourceTitle" Url="@edited.SourceUrl" /></p>
+            }
+            @if (Directory.Enabled)
+            {
+                <p class="hint">@T["customers.link_hint"]</p>
+                <CustomerSearch @key="edited.Id" Label="@T["directory.find"]" OnPick="LinkAsync" />
+            }
+            <div class="form-actions">
+                @if (edited.SourceApp is not null)
+                {
+                    <button type="button" class="btn btn-secondary" @onclick="UnlinkAsync">@T["app.unlink"]</button>
+                }
+                <button type="button" class="btn btn-ghost" @onclick="() => id = null">@T["app.close"]</button>
+            </div>
+        </section>
+    }
+    <section class="card table-wrap">
+        <table class="table">
+            <thead><tr><th scope="col">@T["entry.customer"]</th><th scope="col">@T["customers.business_id"]</th><th scope="col">@T["customers.linked"]</th><th scope="col">@T["admin.status"]</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var customer in customers)
+                {
+                    <tr>
+                        <td>@customer.Name</td>
+                        <td class="nowrap">@customer.BusinessId</td>
+                        <td>
+                            @if (customer.SourceApp is not null)
+                            {
+                                <SourceLink App="@customer.SourceApp" Name="@customer.SourceName" Title="@customer.SourceTitle" Url="@customer.SourceUrl" />
+                            }
+                            else
+                            {
+                                @:–
+                            }
+                        </td>
+                        <td>@T[customer.IsActive ? "admin.active" : "admin.inactive"]</td>
+                        <td class="num">
+                            @if (Directory.Enabled || customer.SourceApp is not null)
+                            {
+                                <button type="button" class="btn btn-ghost btn-sm" aria-label="@T["customers.link_title", customer.Name]" @onclick="() => id = customer.Id">@T["customers.link"]</button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </section>
+</div>
+</Ready>
+
+@code {
+    private List<Customer> customers = [];
+    private int? id;
+
+    private Customer? Edited => customers.Find(c => c.Id == id);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Suite.Enabled)
+        {
+            // Only links to the other apps are managed here. Without the suite, customers come with the projects.
+            Navigation.NotFound();
+            return;
+        }
+        await TryAsync(LoadAsync);
+    }
+
+    private async Task LoadAsync(Actor actor) => customers = await Admin.CustomersAsync(actor);
+
+    private Task LinkAsync(DirectoryCustomer source) => TryAsync(async actor =>
+    {
+        await Admin.LinkCustomerAsync(actor, id!.Value, source);
+        await LoadAsync(actor);
+        id = null;
+    });
+
+    private Task UnlinkAsync() => TryAsync(async actor =>
+    {
+        await Admin.UnlinkCustomerAsync(actor, id!.Value);
+        await LoadAsync(actor);
+        id = null;
+    });
+}

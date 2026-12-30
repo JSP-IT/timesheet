@@ -1,0 +1,29 @@
+@* Where a record came from: the app of the suite by its name in the language of the page, any other by the name it gave. *@
+@if (Url is not null)
+{
+    <a class="small" href="@Url">@Label</a>
+}
+else
+{
+    <span class="small muted">@Label</span>
+}
+
+@code {
+    [Parameter]
+    public string? App { get; set; }
+
+    /// <summary>The app's name as it gave it, for an app that is not known here.</summary>
+    [Parameter]
+    public string? Name { get; set; }
+
+    /// <summary>The record's name there, when it is shown too.</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    [Parameter]
+    public string? Url { get; set; }
+
+    private string AppName => SuiteApps.Known(App ?? "", Text.CurrentLanguage) ?? Name ?? App ?? "";
+
+    private string Label => string.IsNullOrEmpty(Title) ? AppName : $"{AppName}: {Title}";
+}

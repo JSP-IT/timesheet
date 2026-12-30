@@ -47,6 +47,9 @@ public sealed class ProjectForm
     /// <summary>Where the customer was looked up, when it was. Counts only while the name is still the one found there.</summary>
     public DirectoryCustomer? CustomerSource { get; set; }
 
+    /// <summary>The project of Project Management that a new project is taken from. A saved project is linked on its own.</summary>
+    public SuiteProject? Source { get; set; }
+
     public bool BillableByDefault { get; set; }
 
     public bool IsActive { get; set; } = true;
@@ -175,27 +178,126 @@ public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory
             {
                 throw new WorkException("code_taken");
             }
-            Customer? customer = null;
-            if (customerName is not null)
-            {
-                customer = await db.Customers.SingleOrDefaultAsync(c => c.Name == customerName, ct) ?? new Customer { Name = customerName };
-                if (form.CustomerSource is { } source && source.Name == customerName && customer is { SourceApp: null, IsDemo: false })
-                {
-                    (customer.SourceApp, customer.SourceName, customer.SourceUrl) = (source.SourceApp, source.SourceName, source.Url);
-                    customer.BusinessId ??= source.BusinessId.Length > 0 ? source.BusinessId : null;
-                }
-            }
+            var customer = customerName is null ? null
+                : await CustomerAsync(db, customerName, form.CustomerSource?.Name == customerName ? form.CustomerSource : null, ct);
+            var from = "";
             if (project is null)
             {
                 project = new Project { Name = name };
+                if (form.Source is { } source)
+                {
+                    await LinkAsync(db, project, source, ct);
+                    from = " from:" + Reference(project.SourceApp, project.SourceId);
+                }
                 db.Projects.Add(project);
             }
             (project.Name, project.Code, project.BillableByDefault, project.IsActive) = (name, code, form.BillableByDefault, form.IsActive);
             project.CustomerId = customer?.Id;
             project.Customer = customer;
-            return (() => project.Id, $"active:{(project.IsActive ? "yes" : "no")}");
+            return (() => project.Id, $"active:{(project.IsActive ? "yes" : "no")}{from}");
         }, ct);
     }
+
+    /// <summary>Links a project to one in Project Management. Nothing else of it changes, and its entries stay on it.</summary>
+    public Task LinkProjectAsync(Actor actor, int id, SuiteProject source, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return SaveAsync(actor, "project", async db =>
+        {
+            var project = await db.Projects.FindAsync([id], ct) ?? throw new WorkException("not_found");
+            var before = Reference(project.SourceApp, project.SourceId);
+            await LinkAsync(db, project, source, ct);
+            return (() => id, $"{before} → {Reference(project.SourceApp, project.SourceId)}");
+        }, ct, "linked");
+    }
+
+    public Task UnlinkProjectAsync(Actor actor, int id, CancellationToken ct = default) =>
+        SaveAsync(actor, "project", async db =>
+        {
+            var project = await db.Projects.FindAsync([id], ct) ?? throw new WorkException("not_found");
+            var before = Reference(project.SourceApp, project.SourceId);
+            (project.SourceApp, project.SourceId, project.SourceTitle, project.SourceUrl) = (null, null, null, null);
+            return (() => id, before);
+        }, ct, "unlinked");
+
+    public async Task<List<Customer>> CustomersAsync(Actor actor, CancellationToken ct = default)
+    {
+        RequireAdmin(actor);
+        await using var db = await dbFactory.CreateDbContextAsync(ct);
+        return await db.Customers.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct);
+    }
+
+    /// <summary>Links a customer to one in another app. Its name and business ID here stay as they are.</summary>
+    public Task LinkCustomerAsync(Actor actor, int id, DirectoryCustomer source, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return SaveAsync(actor, "customer", async db =>
+        {
+            var customer = await db.Customers.FindAsync([id], ct) ?? throw new WorkException("not_found");
+            var before = Reference(customer.SourceApp, customer.SourceId);
+            Link(customer, source);
+            return (() => id, $"{before} → {Reference(customer.SourceApp, customer.SourceId)}");
+        }, ct, "linked");
+    }
+
+    public Task UnlinkCustomerAsync(Actor actor, int id, CancellationToken ct = default) =>
+        SaveAsync(actor, "customer", async db =>
+        {
+            var customer = await db.Customers.FindAsync([id], ct) ?? throw new WorkException("not_found");
+            var before = Reference(customer.SourceApp, customer.SourceId);
+            (customer.SourceApp, customer.SourceName, customer.SourceId, customer.SourceTitle, customer.SourceUrl) = (null, null, null, null, null);
+            return (() => id, before);
+        }, ct, "unlinked");
+
+    /// <summary>
+    /// The customer with the name, or a new one. One that was found in another app keeps where it came from, and is not
+    /// added again when it is here under another name.
+    /// </summary>
+    private static async Task<Customer> CustomerAsync(TimesheetDbContext db, string name, DirectoryCustomer? source, CancellationToken ct)
+    {
+        var customer = await db.Customers.SingleOrDefaultAsync(c => c.Name == name, ct);
+        if (customer is null && source is { SourceApp: { } app, Id: { } id })
+        {
+            customer = await db.Customers.Where(c => c.SourceApp == app && c.SourceId == id && !c.IsDemo).OrderBy(c => c.Id).FirstOrDefaultAsync(ct);
+        }
+        customer ??= new Customer { Name = name };
+        if (source is null || customer.IsDemo)
+        {
+            return customer;
+        }
+        if (customer.SourceApp is null)
+        {
+            Link(customer, source);
+            customer.BusinessId ??= source.BusinessId.Length > 0 ? source.BusinessId : null;
+        }
+        else if (customer.SourceId is null && customer.SourceApp == source.SourceApp && customer.SourceUrl is not null && customer.SourceUrl == source.Url)
+        {
+            // The same record, copied before the ids were kept.
+            Link(customer, source);
+        }
+        return customer;
+    }
+
+    private static void Link(Customer customer, DirectoryCustomer source)
+    {
+        if (source.SourceApp is not null)
+        {
+            (customer.SourceApp, customer.SourceName, customer.SourceId, customer.SourceTitle, customer.SourceUrl) =
+                (source.SourceApp, source.SourceName, source.Id, source.Name, source.Url);
+        }
+    }
+
+    private static async Task LinkAsync(TimesheetDbContext db, Project project, SuiteProject source, CancellationToken ct)
+    {
+        if (await db.Projects.AnyAsync(p => p.SourceApp == SuiteProjects.App && p.SourceId == source.Id && p.Id != project.Id, ct))
+        {
+            throw new WorkException("project_linked");
+        }
+        (project.SourceApp, project.SourceId, project.SourceTitle, project.SourceUrl) = (SuiteProjects.App, source.Id, source.Name, source.Url);
+    }
+
+    /// <summary>The reference for the audit trail, without a name.</summary>
+    private static string Reference(string? app, string? id) => app is null ? "-" : $"{app}/{id ?? "?"}";
 
     /// <summary>The person's own time zone; empty for the organisation's time zone.</summary>
     public async Task SaveOwnTimeZoneAsync(Actor actor, string? timeZoneId, CancellationToken ct = default)
@@ -236,7 +338,7 @@ public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory
         : ZoneClock.TryFindZone(id.Trim(), out var zone) && zone.HasIanaId ? zone.Id
         : throw new WorkException("time_zone");
 
-    private async Task SaveAsync(Actor actor, string kind, Func<TimesheetDbContext, Task<(Func<int> Id, string Detail)>> change, CancellationToken ct)
+    private async Task SaveAsync(Actor actor, string kind, Func<TimesheetDbContext, Task<(Func<int> Id, string Detail)>> change, CancellationToken ct, string action = "saved")
     {
         RequireAdmin(actor);
         await using var db = await dbFactory.CreateDbContextAsync(ct);
@@ -248,10 +350,10 @@ public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory
         }
         catch (DbUpdateException)
         {
-            // Someone took the same name, code or address at the same moment.
+            // Someone took the same name, code, address or project of the other app at the same moment.
             throw new WorkException("conflict");
         }
-        Audit.Add(db, actor, clocks.UtcNow, kind + ".saved", kind == "user" ? id() : null,
+        Audit.Add(db, actor, clocks.UtcNow, $"{kind}.{action}", kind == "user" ? id() : null,
             string.Create(CultureInfo.InvariantCulture, $"{kind}:{id()}"), detail);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

@@ -98,10 +98,10 @@ public static partial class SuiteApi
                 : Invalid(caller, "since must be an RFC 3339 date and time with an offset, such as 2026-11-12T08:00:00Z."))).AllowAnonymous();
     }
 
-    private static bool TryGetDay(string? text, out DateOnly day) =>
+    internal static bool TryGetDay(string? text, out DateOnly day) =>
         DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out day);
 
-    private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    internal static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>Any other address under /api answers a plain 404, not a page.</summary>
     public static void MapUnknown(IEndpointRouteBuilder app) =>

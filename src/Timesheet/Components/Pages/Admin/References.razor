@@ -1,0 +1,87 @@
+@page "/admin/references"
+@inherits WorkPage
+@inject ReferenceFileService Files
+@inject SuiteSettings Suite
+@inject NavigationManager Navigation
+
+<PageTitle>@T["references.title"] – @T["app.name"]</PageTitle>
+<div class="page-head"><div><h1>@T["references.title"]</h1><p>@T["references.subtitle", SuiteApps.Name("mileage-tracker", Text.CurrentLanguage)]</p></div></div>
+
+<Ready>
+@if (Message is not null || Refused is "references_none" or "references_too_many")
+{
+    <div class="alert alert-error mb-1" role="alert">@(Message ?? T["error." + Refused])</div>
+}
+@* A plain form, because the answer is a file. *@
+<form method="post" action="/admin/references.json" class="card card-body stack" data-enhance="false">
+    <AntiforgeryToken />
+    <fieldset class="stack-sm">
+        <legend>@T["nav.projects"]</legend>
+        <p class="hint">@T["references.hint"]</p>
+        <div class="chips">
+            @foreach (var project in projects)
+            {
+                <label class="chip"><input type="checkbox" name="project" value="@project.Id" checked="@chosenProjects.Contains(project.Id)" @onchange="e => Set(chosenProjects, project.Id, e)" /> @(project.Customer is { } customer ? $"{customer.Name}: {project.Name}" : project.Name)</label>
+            }
+        </div>
+    </fieldset>
+    <fieldset class="stack-sm">
+        <legend>@T["nav.customers"]</legend>
+        <div class="chips">
+            @foreach (var customer in customers)
+            {
+                <label class="chip"><input type="checkbox" name="customer" value="@customer.Id" checked="@chosenCustomers.Contains(customer.Id)" @onchange="e => Set(chosenCustomers, customer.Id, e)" /> @customer.Name</label>
+            }
+        </div>
+    </fieldset>
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary">@T["references.download"]</button>
+        <button type="button" class="btn btn-secondary" @onclick="() => Choose(true)">@T["references.all"]</button>
+        <button type="button" class="btn btn-ghost" @onclick="() => Choose(false)">@T["references.clear"]</button>
+    </div>
+</form>
+</Ready>
+
+@code {
+    private readonly HashSet<int> chosenProjects = [];
+    private readonly HashSet<int> chosenCustomers = [];
+    private List<Project> projects = [];
+    private List<Customer> customers = [];
+
+    /// <summary>Why the last file was not made.</summary>
+    [SupplyParameterFromQuery]
+    private string? Refused { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Suite.Enabled)
+        {
+            Navigation.NotFound();
+            return;
+        }
+        await TryAsync(async actor => (customers, projects) = await Files.ChoicesAsync(actor));
+    }
+
+    private void Choose(bool all)
+    {
+        chosenProjects.Clear();
+        chosenCustomers.Clear();
+        if (all)
+        {
+            chosenProjects.UnionWith(projects.Select(p => p.Id));
+            chosenCustomers.UnionWith(customers.Select(c => c.Id));
+        }
+    }
+
+    private static void Set(HashSet<int> ids, int id, ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            ids.Add(id);
+        }
+        else
+        {
+            ids.Remove(id);
+        }
+    }
+}

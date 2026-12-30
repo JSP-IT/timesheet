@@ -36,10 +36,14 @@ builder.Services.AddSingleton(suite);
 builder.Services.AddSingleton<SuiteTokenStore>();
 builder.Services.AddSingleton<SuiteBarClient>();
 builder.Services.AddSingleton<SuiteReader>();
+builder.Services.AddSingleton<SuiteCalls>();
 builder.Services.AddSingleton<SuiteDirectory>();
+builder.Services.AddSingleton<SuiteProjects>();
+builder.Services.AddSingleton<SuiteTime>();
 builder.Services.ConfigureHttpClientDefaults(client => client.AddHttpMessageHandler(() => new OutboundGate(suite)));
 builder.Services.AddHttpClient(SuiteBarClient.HttpClientName, client => client.Timeout = SuiteBarClient.Timeout);
-builder.Services.AddHttpClient(SuiteDirectory.HttpClientName, client => client.Timeout = SuiteDirectory.Timeout);
+builder.Services.AddHttpClient(SuiteDirectory.HttpClientName, client => client.Timeout = SuiteCalls.Timeout);
+builder.Services.AddHttpClient(SuiteProjects.HttpClientName, client => client.Timeout = SuiteCalls.Timeout);
 builder.Services.AddSingleton<Text>();
 
 var dataProtection = builder.Services.AddDataProtection().SetApplicationName("jsp-timesheet");

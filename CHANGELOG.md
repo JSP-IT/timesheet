@@ -6,6 +6,29 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+Customer Management, Project Management and Invoicing have not been released yet. The parts for them are ready on this side
+and off until their settings are given.
+
+### Added
+
+- **Projects from Project Management.** An administrator can link a project to one there, or take a new project from there,
+  with the new setting `SUITE_PROJECTS_URL`. Timesheet keeps its own projects: entries, weeks and approvals do not change,
+  one project there is linked to at most one here, and a link can be removed.
+- **Customers from several apps.** `SUITE_DIRECTORY_URL` can have several addresses separated by commas. They are searched at
+  the same time, the results are shown by app, and an app that does not answer does not hide the others.
+- A page for customers, on which a customer that is already here can be linked to the same customer in another app. Its name
+  and business ID stay as they are. The page is shown with single sign-on.
+- `GET /api/suite/project-hours` gives Project Management the sums of recorded, approved and billable time of linked
+  projects: of everybody for administrators, of their teams for supervisors, and of their own time for others.
+- `GET /api/suite/billable-time` gives Invoicing the billable entries of approved weeks, for administrators and for
+  supervisors of the teams they lead. A week that is reopened disappears from it at once.
+- A file of chosen customers and projects for Mileage Tracker, with only names, codes and ids.
+
+### Changed
+
+- The export and import of Business Suite have the links of projects and customers. Documents from earlier versions can
+  still be imported.
+
 ## [0.2.0] - 2026-12-26
 
 ### Security
