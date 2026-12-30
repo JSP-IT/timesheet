@@ -87,14 +87,14 @@
                             @(project.Customer?.Name ?? "–")
                             @if (project.Customer is { SourceUrl: { } url } customer)
                             {
-                                <SourceLink App="@customer.SourceApp" Name="@customer.SourceName" Url="@url" />
+                                <div><SourceLink App="@customer.SourceApp" Name="@customer.SourceName" Url="@url" /></div>
                             }
                         </td>
                         <td>
                             @project.Name
                             @if (Suite.Enabled && project.SourceApp is not null)
                             {
-                                <SourceLink App="@project.SourceApp" Url="@project.SourceUrl" />
+                                <div><SourceLink App="@project.SourceApp" Url="@project.SourceUrl" /></div>
                             }
                         </td>
                         <td>@project.Code</td>
