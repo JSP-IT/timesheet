@@ -81,6 +81,7 @@ public sealed partial class BrowserTests
             await Expect(page.GetByRole(AriaRole.Row, new() { Name = "Koivurinne" }).GetByRole(AriaRole.Link)).ToHaveTextAsync("Customer Management: Asunto Oy Koivurinne");
 
             await page.GetByRole(AriaRole.Link, new() { Name = "Project reference file" }).ClickAsync();
+            await Expect(page.GetByLabel("Own office")).ToBeVisibleAsync();
             await page.GetByRole(AriaRole.Button, new() { Name = "Choose all" }).ClickAsync();
             await Expect(page.GetByLabel("Own office")).ToBeCheckedAsync();
             await page.GetByLabel("Own office").UncheckAsync();
@@ -103,7 +104,7 @@ public sealed partial class BrowserTests
                 await Expect(page.Locator("fieldset.ready:enabled")).ToBeVisibleAsync();
                 if (name == "projects")
                 {
-                    await page.GetByRole(AriaRole.Button, new() { Name = "Muokkaa" }).First.ClickAsync();
+                    await page.GetByRole(AriaRole.Row, new() { Name = "Club house" }).GetByRole(AriaRole.Button, new() { Name = "Muokkaa" }).ClickAsync();
                     await page.ClickAsync("#m-search");
                     await Expect(page.Locator("#m-found")).ToBeVisibleAsync();
                 }
