@@ -82,6 +82,7 @@ public sealed partial class BrowserTests
 
             await page.GetByRole(AriaRole.Link, new() { Name = "Project reference file" }).ClickAsync();
             await page.GetByRole(AriaRole.Button, new() { Name = "Choose all" }).ClickAsync();
+            await Expect(page.GetByLabel("Own office")).ToBeCheckedAsync();
             await page.GetByLabel("Own office").UncheckAsync();
             await Shot(page, "references");
             var download = await page.RunAndWaitForDownloadAsync(() => page.GetByRole(AriaRole.Button, new() { Name = "Download the file" }).ClickAsync());
@@ -91,7 +92,7 @@ public sealed partial class BrowserTests
             Assert.Equal(1, file.RootElement.GetProperty("projects").GetArrayLength());
 
             // In Finnish, on a phone and in the dark theme nothing is wider than the screen.
-            await page.SetViewportSizeAsync(1280, 900);
+            await page.GotoAsync("/admin/references");
             await page.GetByRole(AriaRole.Button, new() { Name = "FI", Exact = true }).ClickAsync();
             await Expect(page.Locator("h1")).ToHaveTextAsync("Projektien viitetiedosto");
             await page.EmulateMediaAsync(new() { ColorScheme = ColorScheme.Dark });
