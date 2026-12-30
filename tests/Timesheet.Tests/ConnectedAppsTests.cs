@@ -742,7 +742,8 @@ public sealed class ConnectedAppsEndpointTests
         var client = await app.SignInAsync(ada);
         var page = await client.GetStringAsync("/admin/projects");
         Assert.Contains("Website", page, StringComparison.Ordinal);
-        Assert.All(new[] { "p-find", "m-find", "projects.example.com", "/admin/customers", "/admin/references" }, part => Assert.DoesNotContain(part, page, StringComparison.Ordinal));
+        string[] hidden = ["p-find", "m-find", "projects.example.com", "/admin/customers", "/admin/references"];
+        Assert.All(hidden, part => Assert.DoesNotContain(part, page, StringComparison.Ordinal));
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/admin/customers")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/admin/references")).StatusCode);
         using var form = new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = await WebApp.TokenAsync(client, "/"), ["project"] = "1" });
