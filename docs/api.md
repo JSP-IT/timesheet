@@ -181,6 +181,16 @@ Timesheet asks it from Invoicing, at the address in `SUITE_INVOICED_TIME_URL`, w
   follow the contract makes everything *not known*. Only the title and the link of an invoice may be missing.
 - Nothing of the answer is stored.
 
+### Which days a person is away
+
+Timesheet asks it from Staff Manager, at the address in `SUITE_ABSENCES_URL`, when a week is opened:
+`GET /api/suite/absences?from=2027-02-08&to=2027-02-14` with the token of the one who looks at the week. For another person's week
+it has `&email=`, the address of the person here.
+
+- Only the days and the link are read. The absences are shown and never counted, and nothing of the answer is stored.
+- An error, a wrong week, or one absence that does not follow the contract makes the absences *not known*. So does `person`
+  `null`: Staff Manager does not know the person, or the one who asks does not see the absences there.
+
 ## Opening a project
 
 `POST /api/suite/time-projects`, for administrators:

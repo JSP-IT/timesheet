@@ -20,6 +20,7 @@ public sealed class IsolatedModeTests
         settings["SUITE_DIRECTORY_URL"] = "http://customers.example.test, http://directory.example.test";
         settings["SUITE_PROJECTS_URL"] = "http://projects.example.test";
         settings["SUITE_INVOICED_TIME_URL"] = "http://invoicing.example.test";
+        settings["SUITE_ABSENCES_URL"] = "http://staff.example.test";
         settings["ISOLATED_MODE"] = value;
         return settings;
     }
@@ -33,9 +34,10 @@ public sealed class IsolatedModeTests
         var s = Load(Everything());
         Assert.Equal((true, false, true, false, false, false, false, "", 0, ""),
             (s.Isolated, s.Enabled, s.LocalLogin, s.SuiteBarEnabled, s.DirectoryEnabled, s.ProjectsEnabled, s.KeepsTokens, s.SuiteUrl, s.DirectoryUrls.Count, s.ProjectsUrl));
-        Assert.Equal(["AUTH_LOCAL_LOGIN", "OIDC_CLIENT_SECRET", "OIDC_ISSUER", "OIDC_PROVIDER_NAME", "SUITE_DIRECTORY_URL", "SUITE_INTERNAL_URL", "SUITE_INVOICED_TIME_URL", "SUITE_PROJECTS_URL", "SUITE_URL"],
+        Assert.Equal(["AUTH_LOCAL_LOGIN", "OIDC_CLIENT_SECRET", "OIDC_ISSUER", "OIDC_PROVIDER_NAME", "SUITE_ABSENCES_URL", "SUITE_DIRECTORY_URL", "SUITE_INTERNAL_URL", "SUITE_INVOICED_TIME_URL", "SUITE_PROJECTS_URL", "SUITE_URL"],
             s.Ignored.Order());
         Assert.Equal((false, ""), (s.InvoicedTimeEnabled, s.InvoicedTimeUrl));
+        Assert.Equal((false, ""), (s.AbsencesEnabled, s.AbsencesUrl));
 
         var off = Load(Everything("false"));
         Assert.Equal((false, true, false, true, true, true), (off.Isolated, off.Enabled, off.LocalLogin, off.SuiteBarEnabled, off.DirectoryEnabled, off.ProjectsEnabled));
@@ -81,7 +83,7 @@ public sealed class IsolatedModeTests
         var address = new Uri($"http://127.0.0.1:{((IPEndPoint)server.LocalEndpoint).Port}/");
         await using var app = await WebApp.StartAsync(settings: Everything());
         var clients = app.Services.GetRequiredService<IHttpClientFactory>();
-        foreach (var name in new[] { SuiteBarClient.HttpClientName, SuiteDirectory.HttpClientName, SuiteProjects.HttpClientName, SuiteInvoicedTime.HttpClientName, "a client added later" })
+        foreach (var name in new[] { SuiteBarClient.HttpClientName, SuiteDirectory.HttpClientName, SuiteProjects.HttpClientName, SuiteInvoicedTime.HttpClientName, SuiteAbsences.HttpClientName, "a client added later" })
         {
             using var client = clients.CreateClient(name);
             var refused = await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync(address));

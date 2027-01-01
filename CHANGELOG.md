@@ -6,6 +6,13 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **Absences on the week.** With the new setting `SUITE_ABSENCES_URL`, a week shows the days that the person is away by Staff
+  Manager, also to the supervisor who approves it. Only the days are shown, never the type or the reason. An absence is not hours
+  and changes no total, and hours recorded on such a day are pointed out. When Staff Manager does not answer, or does not show
+  the person's absences to you, the week says that they are not known.
+
 ## [0.4.0] - 2027-01-01
 
 ### Added

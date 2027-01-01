@@ -5,6 +5,7 @@
 @inject WeekService Weeks
 @inject TimeEntryService Entries
 @inject AdminService Admin
+@inject SuiteAbsences Away
 @inject NavigationManager Navigation
 
 <PageTitle>@T["nav.week"] – @T["app.name"]</PageTitle>
@@ -157,6 +158,11 @@
         </form>
     }
 
+    @if (Away.Enabled)
+    {
+        <WeekAbsencesView Absences="absences" Recorded="[.. view.Entries.Select(e => e.WorkDate)]" />
+    }
+
     <section class="card">
         <div class="card-body row-between">
             <div class="week-totals">
@@ -189,7 +195,12 @@
                     {
                         <tbody>
                             <tr class="day-row">
-                                <th scope="rowgroup" colspan="3">@Formats.LongDate(day.Key)</th>
+                                <th scope="rowgroup" colspan="3">@Formats.LongDate(day.Key)
+                                    @if (absences?.IsAway(day.Key) == true)
+                                    {
+                                        <span class="badge badge-warn">@T["absences.away"]</span>
+                                    }
+                                </th>
                                 <th class="num">@Duration.Format(day.Sum(e => e.Minutes))</th>
                                 <td></td>
                             </tr>
@@ -283,6 +294,8 @@
     private ClockService Clocks { get; set; } = default!;
 
     private WeekView? view;
+    private WeekAbsences? absences;
+    private int asked;
     private TimeEntry? running;
     private TimeEntry? editing;
     private List<Project> projects = [];
@@ -323,8 +336,8 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        view = null;
-        await TryAsync(async actor =>
+        (view, absences) = (null, null);
+        var ready = await TryAsync(async actor =>
         {
             me = actor.UserId;
             clock = await Clocks.ForAsync(actor);
@@ -333,6 +346,18 @@
             await LoadAsync(actor);
             Clear();
         });
+        // Only once, when the page has its connection. Staff Manager may take seconds to answer, so the week is shown first.
+        if (ready && Away.Enabled && RendererInfo.IsInteractive)
+        {
+            StateHasChanged();
+            var question = ++asked;
+            var answer = await Away.GetAsync((await AuthState).User, IsOwn ? null : view!.Person.Email, view!.Week, Text.CurrentLanguage);
+            // The person may have gone to another week in the meantime.
+            if (question == asked)
+            {
+                absences = answer;
+            }
+        }
     }
 
     private async Task LoadAsync(Actor actor)

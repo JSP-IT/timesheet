@@ -1,0 +1,57 @@
+@* The days of the week that the person is away, from Staff Manager. They are only shown: an absence is not hours. *@
+<section class="card card-body stack-sm" id="week-absences" aria-labelledby="week-absences-title" aria-busy="@(Absences is null ? "true" : null)">
+    <h2 id="week-absences-title">@T["absences.title"]</h2>
+    <div role="status">
+        @if (Absences is null)
+        {
+            <p class="muted">@T["absences.loading"]</p>
+        }
+        else if (Absences.Problem is { } problem)
+        {
+            <p class="muted" id="absences-unknown">@T[problem, App]</p>
+        }
+        else if (Absences.Days.Count == 0)
+        {
+            <p class="muted">@T["absences.none"]</p>
+        }
+        else
+        {
+            <ul>
+                @foreach (var days in Absences.Days)
+                {
+                    <li>
+                        @if (days.Url is null)
+                        {
+                            @Period(days)
+                        }
+                        else
+                        {
+                            <a href="@days.Url">@Period(days)</a>
+                        }
+                    </li>
+                }
+            </ul>
+            @if (Worked.Count > 0)
+            {
+                <p id="absences-worked">@T["absences.worked", string.Join(", ", Worked.Select(Formats.ShortDay))]</p>
+            }
+            <p class="small muted">@T["absences.hint", App]</p>
+        }
+    </div>
+</section>
+
+@code {
+    /// <summary>What Staff Manager told, or null until it has answered.</summary>
+    [Parameter]
+    public WeekAbsences? Absences { get; set; }
+
+    /// <summary>The days that have recorded hours.</summary>
+    [Parameter]
+    public IReadOnlyCollection<DateOnly> Recorded { get; set; } = [];
+
+    private static string App => SuiteApps.Name(SuiteAbsences.App, Text.CurrentLanguage);
+
+    private List<DateOnly> Worked => [.. Recorded.Where(d => Absences!.IsAway(d)).Distinct().Order()];
+
+    private static string Period(DaysAway days) => days.From == days.To ? Formats.ShortDay(days.From) : $"{Formats.ShortDay(days.From)} – {Formats.ShortDay(days.To)}";
+}
