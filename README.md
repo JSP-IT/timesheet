@@ -57,8 +57,10 @@ By JSP-IT Solutions.
 | **Approvals** | **Approving a week** |
 | ![The same week in the dark theme](docs/screenshots/week-dark.png) | ![The audit log](docs/screenshots/audit.png) |
 | **Dark theme** | **Audit log** (administrators) |
-| <img src="docs/screenshots/week-phone.png" alt="The week on a phone" width="300"> | |
-| **Phone** | |
+| <img src="docs/screenshots/week-phone.png" alt="The week on a phone" width="300"> | ![Approved hours by project, and which of them have been invoiced](docs/screenshots/invoiced-time.png) |
+| **Phone** | **Invoicing status** (administrators, with Invoicing in the suite) |
+| ![Projects, with a search for customers of other apps and for projects of Project Management](docs/screenshots/projects.png) | |
+| **Projects** (administrators) | |
 
 <details>
 <summary>Kuvat suomeksi (in Finnish)</summary>
@@ -71,6 +73,8 @@ By JSP-IT Solutions.
 | **Hyväksynnät** | **Tapahtumaloki** (ylläpitäjät) |
 | ![Sama viikko tummalla teemalla](docs/screenshots/fi/week-dark.png) | <img src="docs/screenshots/fi/week-phone.png" alt="Viikko puhelimella" width="300"> |
 | **Tumma teema** | **Puhelin** |
+| ![Hyväksytyt tunnit projekteittain ja mitkä niistä on laskutettu](docs/screenshots/fi/invoiced-time.png) | ![Projektit sekä asiakkaan haku muista sovelluksista ja projektin haku Projektinhallinnasta](docs/screenshots/fi/projects.png) |
+| **Laskutustilanne** (ylläpitäjät, kun sarjassa on Laskutus) | **Projektit** (ylläpitäjät) |
 
 </details>
 
