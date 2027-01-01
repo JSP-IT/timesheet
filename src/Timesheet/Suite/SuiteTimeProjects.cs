@@ -65,7 +65,7 @@ public static class SuiteTimeProjects
             _ => throw new InvalidDocumentException("billable must be true or false."),
         } : false;
         var code = Line(project, "code", 30, "project.code");
-        return new(Id(project, "project.id"), Name(project, "project.name"), code.Length > 0 ? code : null, billable, null, Part(root, "customer") is { } customer
+        return new(Id(project, "project.id"), Name(project, "project.name"), code.Length > 0 ? code : null, billable, SuiteCalls.Url(project), Part(root, "customer") is { } customer
             ? Customer(customer, language) : null);
     }
 
@@ -73,7 +73,7 @@ public static class SuiteTimeProjects
     {
         var app = Line(customer, "app", 40, "customer.app");
         return SuiteIds.IsApp(app)
-            ? new(Name(customer, "customer.name"), Line(customer, "businessId", 50, "customer.businessId"), app, SuiteApps.Name(app, language), null, Id(customer, "customer.id"))
+            ? new(Name(customer, "customer.name"), Line(customer, "businessId", 50, "customer.businessId"), app, SuiteApps.Name(app, language), SuiteCalls.Url(customer), Id(customer, "customer.id"))
             : throw new InvalidDocumentException("customer.app must be the id of an app.");
     }
 

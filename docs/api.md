@@ -187,8 +187,8 @@ Timesheet asks it from Invoicing, at the address in `SUITE_INVOICED_TIME_URL`, w
 
 ```json
 {
-  "project": { "app": "project-management", "id": "project:5", "code": "P-2027-005", "name": "Club room renovation" },
-  "customer": { "app": "customer-management", "id": "customer:12", "name": "Asunto Oy Koivurinne", "businessId": "1234567-8" },
+  "project": { "app": "project-management", "id": "project:5", "code": "P-2027-005", "name": "Club room renovation", "url": "https://projects.example.com/projects/5" },
+  "customer": { "app": "customer-management", "id": "customer:12", "name": "Asunto Oy Koivurinne", "businessId": "1234567-8", "url": "https://customers.example.com/customers/12" },
   "billable": true
 }
 ```
@@ -210,6 +210,8 @@ The answer is 201 for a new project, and 200 with the one that is already linked
 - The customer is the one that is linked to the same record. Otherwise it is the only one with the same business ID, when it is not
   linked to another record: it gets the link, and its name and business ID stay. Otherwise a new one is made. When its name is
   in use, it gets a number after it, such as `Asunto Oy Koivurinne (2)`.
+- `url` of the project and of the customer are optional. They are the links that the pages here show. An address that is not `http` or
+  `https`, or has more than 500 characters, is left out.
 - `billable` tells whether new entries are billable by default. Without it they are not.
 - Other fields are not read. Two requests at the same moment make one project.
 

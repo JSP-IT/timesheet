@@ -18,8 +18,8 @@ public sealed class TimeProjectTests : IAsyncLifetime
 {
     private const string Example = """
         {
-          "project": { "app": "project-management", "id": "project:5", "code": "P-2027-005", "name": "Club room renovation" },
-          "customer": { "app": "customer-management", "id": "customer:12", "name": "Asunto Oy Koivurinne", "businessId": "1234567-8" },
+          "project": { "app": "project-management", "id": "project:5", "code": "P-2027-005", "name": "Club room renovation", "url": "https://projects.example.test/projects/5" },
+          "customer": { "app": "customer-management", "id": "customer:12", "name": "Asunto Oy Koivurinne", "businessId": "1234567-8", "url": "https://customers.example.test/customers/12" },
           "billable": true
         }
         """;
@@ -101,6 +101,7 @@ public sealed class TimeProjectTests : IAsyncLifetime
             (project.Name, project.Code, project.BillableByDefault, project.IsActive, project.SourceApp, project.SourceId, project.SourceTitle));
         Assert.Equal(("Asunto Oy Koivurinne", "1234567-8", "customer-management", "Customer Management", "customer:12", "Asunto Oy Koivurinne"),
             (project.Customer!.Name, project.Customer.BusinessId, project.Customer.SourceApp, project.Customer.SourceName, project.Customer.SourceId, project.Customer.SourceTitle));
+        Assert.Equal(("https://projects.example.test/projects/5", "https://customers.example.test/customers/12"), (project.SourceUrl, project.Customer.SourceUrl));
         await using (var db = await app.DbAsync())
         {
             var step = await db.AuditEntries.SingleAsync(a => a.Action == "project.saved");
@@ -272,6 +273,11 @@ public sealed class TimeProjectTests : IAsyncLifetime
         var project = await OpenAsync("""
             {"project": {"app": "project-management", "id": "project:5", "code": null, "name": " Club\n room ", "url": 5}, "customer": null, "billable": null, "source": []}
             """);
+        // An address that a browser would run or that is not one is left out, and the rest is opened.
+        foreach (var (number, url) in new[] { (6, "javascript:alert(1)"), (7, "/projects/7"), (8, "https://" + new string('a', 500)) })
+        {
+            Assert.Null((await OpenAsync(Body(number).Replace("\"project-management\"", $"\"project-management\",\"url\":\"{url}\"", StringComparison.Ordinal))).SourceUrl);
+        }
         Assert.Equal(("Club room", "TS-1", null, false), (project.Name, project.Code, project.CustomerId, project.BillableByDefault));
     }
 
