@@ -309,7 +309,7 @@ details.more > summary { cursor: pointer; font-weight: 600; color: var(--link); 
 .table th { text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3); font-weight: 650; padding: 0.65rem 1rem; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .table td { padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); vertical-align: top; }
 .table tr:last-child td { border-bottom: 0; }
-.table tbody th { text-transform: none; letter-spacing: normal; font-size: inherit; color: var(--ink-2); font-weight: 600; background: none; border-bottom: 1px solid var(--line); }
+.table tbody th, .table tfoot th { text-transform: none; letter-spacing: normal; font-size: inherit; color: var(--ink-2); font-weight: 600; background: none; border-bottom: 1px solid var(--line); }
 .table tr:last-child th { border-bottom: 0; }
 .table-compact td, .table-compact th { padding: 0.45rem 0.6rem; vertical-align: middle; }
 .table-compact select.input { min-width: 6rem; }

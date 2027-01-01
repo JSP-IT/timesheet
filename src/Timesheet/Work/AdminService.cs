@@ -198,6 +198,51 @@ public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory
         }, ct);
     }
 
+    /// <summary>
+    /// Opens a project of Project Management here, and gives it with whether it is new. The one that is already linked to it
+    /// is given as it is. Otherwise a new one is made, for the customer that <see cref="CustomerOfAsync"/> tells and with a free
+    /// code. Two requests at the same moment make one project.
+    /// </summary>
+    public async Task<(Project Project, bool IsNew)> OpenProjectAsync(Actor actor, SuiteProject source, CancellationToken ct = default)
+    {
+        RequireAdmin(actor);
+        ArgumentNullException.ThrowIfNull(source);
+        for (var attempt = 1; ; attempt++)
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(ct);
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            // Nobody is person 0: these requests wait for each other. SQLite has one writer at a time anyway.
+            await Constraints.LockPersonAsync(db, 0, ct);
+            if (await db.Projects.AsNoTracking().SingleOrDefaultAsync(p => p.SourceApp == SuiteProjects.App && p.SourceId == source.Id, ct) is { } linked)
+            {
+                return (linked, false);
+            }
+            var project = new Project
+            {
+                Name = Required(source.Name, 200),
+                Code = await FreeCodeAsync(db, Optional(source.Code, 30), ct),
+                BillableByDefault = source.Billable,
+                Customer = source.Customer is { } customer ? await CustomerOfAsync(db, actor, customer, ct) : null,
+            };
+            try
+            {
+                await LinkAsync(db, project, source, ct);
+                db.Projects.Add(project);
+                await db.SaveChangesAsync(ct);
+            }
+            catch (Exception e) when (attempt < 5 && (e is DbUpdateException or WorkException { Key: "project_linked" }))
+            {
+                // An administrator saved the same project, customer or code on a page at the same moment.
+                continue;
+            }
+            Audit.Add(db, actor, clocks.UtcNow, "project.saved", null, string.Create(CultureInfo.InvariantCulture, $"project:{project.Id}"),
+                $"active:yes from:{Reference(project.SourceApp, project.SourceId)}");
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return (project, true);
+        }
+    }
+
     /// <summary>Links a project to one in Project Management. Nothing else of it changes, and its entries stay on it.</summary>
     public Task LinkProjectAsync(Actor actor, int id, SuiteProject source, CancellationToken ct = default)
     {
@@ -276,6 +321,57 @@ public sealed class AdminService(IDbContextFactory<TimesheetDbContext> dbFactory
             Link(customer, source);
         }
         return customer;
+    }
+
+    /// <summary>
+    /// The customer that is linked to the record. Otherwise the only one with its business ID, when that is not linked to
+    /// another record: it is linked to this one, and its name and business ID stay. Otherwise a new one. The name alone never
+    /// decides, so a new customer whose name is in use gets a number after it.
+    /// </summary>
+    private async Task<Customer> CustomerOfAsync(TimesheetDbContext db, Actor actor, DirectoryCustomer source, CancellationToken ct)
+    {
+        if (await db.Customers.Where(c => c.SourceApp == source.SourceApp && c.SourceId == source.Id && !c.IsDemo).OrderBy(c => c.Id).FirstOrDefaultAsync(ct) is { } linked)
+        {
+            return linked;
+        }
+        if (source.BusinessId.Length > 0
+            && await db.Customers.Where(c => c.BusinessId == source.BusinessId && !c.IsDemo).OrderBy(c => c.Id).Take(2).ToListAsync(ct) is [var same]
+            // One copied from the same app before the ids were kept is not known to be another record.
+            && (same.SourceApp is null || (same.SourceApp == source.SourceApp && same.SourceId is null)))
+        {
+            var before = Reference(same.SourceApp, same.SourceId);
+            Link(same, source with { Url = source.Url ?? same.SourceUrl });
+            Audit.Add(db, actor, clocks.UtcNow, "customer.linked", null, string.Create(CultureInfo.InvariantCulture, $"customer:{same.Id}"),
+                $"{before} → {Reference(same.SourceApp, same.SourceId)}");
+            return same;
+        }
+        var name = Required(source.Name, 200);
+        var taken = await db.Customers.Select(c => c.Name).ToHashSetAsync(StringComparer.Ordinal, ct);
+        var customer = new Customer { Name = Free(name, n => $" ({n})", 200, taken), BusinessId = source.BusinessId.Length > 0 ? source.BusinessId : null };
+        Link(customer, source);
+        return customer;
+    }
+
+    /// <summary>The code when it is free. Otherwise one made from it, or a running number when there is none.</summary>
+    private static async Task<string> FreeCodeAsync(TimesheetDbContext db, string? code, CancellationToken ct)
+    {
+        var taken = await db.Projects.Where(p => p.Code != null).Select(p => p.Code!).ToHashSetAsync(StringComparer.Ordinal, ct);
+        return code is null
+            ? Enumerable.Range(1, taken.Count + 1).Select(n => string.Create(CultureInfo.InvariantCulture, $"TS-{n}")).First(c => !taken.Contains(c))
+            : Free(code, n => $"-{n}", 30, taken);
+    }
+
+    /// <summary>The text when it is free, or else the first free one with a number after it, shortened to fit.</summary>
+    private static string Free(string text, Func<string, string> ending, int max, HashSet<string> taken)
+    {
+        var free = text;
+        for (var n = 2; taken.Contains(free); n++)
+        {
+            var end = ending(n.ToString(CultureInfo.InvariantCulture));
+            var length = Math.Min(text.Length, max - end.Length);
+            free = text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)].TrimEnd() + end;
+        }
+        return free;
     }
 
     private static void Link(Customer customer, DirectoryCustomer source)

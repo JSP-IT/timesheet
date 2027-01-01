@@ -1,0 +1,91 @@
+@page "/invoiced-time"
+@inherits WorkPage
+@attribute [Authorize(Roles = "Supervisor,Admin")]
+@inject SuiteInvoicedTime Invoiced
+@inject ClockService Clocks
+@inject NavigationManager Navigation
+
+<PageTitle>@T["invoiced.title"] – @T["app.name"]</PageTitle>
+<div class="page-head">
+    <div>
+        <h1>@T["invoiced.title"]</h1>
+        <p>@T["invoiced.subtitle", SuiteApps.Name(SuiteInvoicedTime.App, Text.CurrentLanguage)] @(teamsOnly ? T["invoiced.teams"] : "")</p>
+    </div>
+</div>
+
+<Ready>
+@* A plain form: the choices are in the address, so that the page can be reloaded and kept as a bookmark. *@
+<form method="get" action="/invoiced-time" class="card card-body filters" data-enhance="false">
+    <div class="field"><label for="i-from">@T["invoiced.from"]</label><input id="i-from" name="from" type="date" class="input" required value="@SuiteApi.Day(first)" /></div>
+    <div class="field"><label for="i-to">@T["invoiced.to"]</label><input id="i-to" name="to" type="date" class="input" required value="@SuiteApi.Day(last)" /></div>
+    <div class="field">
+        <label for="i-show">@T["invoiced.show"]</label>
+        <select id="i-show" name="show" class="input">
+            @foreach (var (value, key) in InvoicedShow.Choices)
+            {
+                <option value="@value" selected="@(value == show)">@T[key]</option>
+            }
+        </select>
+    </div>
+    <div class="form-actions"><button type="submit" class="btn btn-primary">@T["invoiced.show_button"]</button></div>
+</form>
+</Ready>
+
+<div class="mt-1">
+    @if (Message is not null)
+    {
+        <div class="alert alert-error" role="alert">@Message</div>
+    }
+    else if (report is null)
+    {
+        <p class="muted" role="status">@T["invoiced.loading"]</p>
+    }
+    else
+    {
+        <InvoicedTimeView Report="report" Show="@show" FileUrl="@($"/reports/invoiced-time.csv?from={SuiteApi.Day(first)}&to={SuiteApi.Day(last)}&show={show}")" />
+    }
+</div>
+
+@code {
+    private InvoicedReport? report;
+    private DateOnly first;
+    private DateOnly last;
+    private string show = InvoicedShow.NotInvoiced;
+    private bool teamsOnly;
+
+    [SupplyParameterFromQuery]
+    private string? From { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? To { get; set; }
+
+    [SupplyParameterFromQuery(Name = "show")]
+    private string? Chosen { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Invoiced.Enabled)
+        {
+            Navigation.NotFound();
+            return;
+        }
+        show = InvoicedShow.Normalize(Chosen);
+        await TryAsync(async actor =>
+        {
+            teamsOnly = !actor.IsAdmin;
+            // Without a choice, the last month and this one: what is usually invoiced next.
+            last = (await Clocks.ForAsync(actor)).Today;
+            first = new DateOnly(last.Year, last.Month, 1).AddMonths(-1);
+            if ((From is not null && !SuiteApi.TryGetDay(From, out _)) || (To is not null && !SuiteApi.TryGetDay(To, out _)))
+            {
+                throw new WorkException("period");
+            }
+            (first, last) = (SuiteApi.TryGetDay(From, out var from) ? from : first, SuiteApi.TryGetDay(To, out var to) ? to : last);
+            // Only once: the page is first made without a connection, and Invoicing may take seconds to answer.
+            if (RendererInfo.IsInteractive)
+            {
+                report = await Invoiced.GetAsync((await AuthState).User, actor, first, last, Text.CurrentLanguage);
+            }
+        });
+    }
+}

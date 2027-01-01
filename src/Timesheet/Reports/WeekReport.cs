@@ -6,6 +6,7 @@ using MigraDoc.Rendering;
 using Timesheet.Core;
 using Timesheet.Domain;
 using Timesheet.Localization;
+using Timesheet.Suite;
 using Timesheet.Work;
 using Text = Timesheet.Localization.Text;
 
@@ -19,14 +20,12 @@ public static class WeekReport
     private static readonly Color Stripe = new(0xf3, 0xf4, 0xf6);
     private static readonly Color Accent = new(0x0f, 0x76, 0x6e);
 
-    /// <summary>UTF-8 with a byte order mark; semicolons and decimal commas in Finnish, commas and points in English, as those spreadsheets expect.</summary>
     public static byte[] Csv(WeekView week, string language)
     {
         ArgumentNullException.ThrowIfNull(week);
         string T(string key) => Text.Get(language, key);
-        var separator = Text.Normalize(language) == "fi" ? ';' : ',';
-        var text = new StringBuilder();
-        void Line(params string?[] fields) => text.Append(string.Join(separator, fields.Select(f => Field(f, separator)))).Append("\r\n");
+        var lines = new List<string?[]>();
+        void Line(params string?[] fields) => lines.Add(fields);
         Line(T("report.person"), T("week.week"), T("week.status"), T("entry.date"), T("entry.start"), T("entry.end"), T("report.time_zone"), T("entry.duration"),
             T("report.hours"), T("entry.customer"), T("entry.project"), T("report.code"), T("entry.billable"), T("entry.description"));
         foreach (var e in week.Entries.Where(e => !e.IsRunning))
@@ -35,6 +34,35 @@ public static class WeekReport
                 e.WorkDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), Instant(e, e.StartUtc), Instant(e, e.EndUtc), e.StartUtc is null ? "" : e.TimeZoneId,
                 Duration.Format(e.Minutes), Duration.Hours(e.Minutes).ToString("0.00", Text.Culture(language)), e.Project?.Customer?.Name, e.Project?.Name, e.Project?.Code,
                 T(e.IsBillable ? "app.yes" : "app.no"), e.Description);
+        }
+        return Csv(lines, language);
+    }
+
+    /// <summary>The approved billable entries that are shown, with what is known of their invoicing.</summary>
+    public static byte[] Csv(IEnumerable<InvoicedRow> rows, string language)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        string T(string key) => Text.Get(language, key);
+        return Csv([
+            [T("entry.date"), T("report.person"), T("entry.customer"), T("entry.project"), T("report.code"), T("entry.description"), T("entry.duration"), T("report.hours"),
+                T("invoiced.state"), T("invoiced.changed"), T("invoiced.invoice")],
+            .. rows.Select(r => new[]
+            {
+                r.Entry.Date, r.Entry.Person, r.Entry.Customer?.Name, r.Entry.Project?.Name, r.Entry.Project?.Code, r.Entry.Description, Duration.Format(r.Entry.Minutes),
+                Duration.Hours(r.Entry.Minutes).ToString("0.00", Text.Culture(language)), T(InvoicedShow.Key(r.State)),
+                r.State is InvoicedState.Draft or InvoicedState.Issued ? T(r.Changed ? "app.yes" : "app.no") : "", r.Title,
+            }),
+        ], language);
+    }
+
+    /// <summary>UTF-8 with a byte order mark; semicolons and decimal commas in Finnish, commas and points in English, as those spreadsheets expect.</summary>
+    private static byte[] Csv(IEnumerable<string?[]> lines, string language)
+    {
+        var separator = Text.Normalize(language) == "fi" ? ';' : ',';
+        var text = new StringBuilder();
+        foreach (var fields in lines)
+        {
+            text.Append(string.Join(separator, fields.Select(f => Field(f, separator)))).Append("\r\n");
         }
         return [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(text.ToString())];
     }

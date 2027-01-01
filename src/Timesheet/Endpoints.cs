@@ -57,6 +57,8 @@ public static class Endpoints
 
         app.MapPost("/admin/references.json", ReferencesAsync).RequireAuthorization();
 
+        app.MapGet("/reports/invoiced-time.csv", InvoicedTimeAsync).RequireAuthorization();
+
         app.MapGet("/reports/{userId:int}/{week}.{format}", async (int userId, string week, string format, ClaimsPrincipal principal,
             AccountService accounts, WeekService weeks, IDbContextFactory<TimesheetDbContext> dbFactory, CancellationToken ct) =>
         {
@@ -88,6 +90,24 @@ public static class Endpoints
         try
         {
             return Results.File(await data.ExportAsync(await accounts.ActorAsync(principal, ct), userId, ct), "application/json", $"personal-data-{userId}.json");
+        }
+        catch (WorkException)
+        {
+            return Results.NotFound();
+        }
+    }
+
+    /// <summary>The same entries as on the page of the invoicing status. What is not known is told so in the file too.</summary>
+    private static async Task<IResult> InvoicedTimeAsync(ClaimsPrincipal principal, AccountService accounts, SuiteInvoicedTime invoiced, string? from, string? to, string? show, CancellationToken ct)
+    {
+        if (!SuiteApi.TryGetDay(from, out var first) || !SuiteApi.TryGetDay(to, out var last))
+        {
+            return Results.NotFound();
+        }
+        try
+        {
+            var report = await invoiced.GetAsync(principal, await accounts.ActorAsync(principal, ct), first, last, Text.CurrentLanguage, ct);
+            return Results.File(WeekReport.Csv(report.Visible(InvoicedShow.Normalize(show)), Text.CurrentLanguage), "text/csv; charset=utf-8", $"invoicing-status-{from}-{to}.csv");
         }
         catch (WorkException)
         {

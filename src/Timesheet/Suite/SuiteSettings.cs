@@ -13,7 +13,7 @@ public sealed class SuiteSettings
     /// <summary>The settings that isolated mode ignores, for the note in the log.</summary>
     private static readonly string[] Outbound =
         ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE", "OIDC_PROVIDER_NAME", "SUITE_URL", "SUITE_INTERNAL_URL", "SUITE_DIRECTORY_URL",
-            "SUITE_PROJECTS_URL"];
+            "SUITE_PROJECTS_URL", "SUITE_INVOICED_TIME_URL"];
 
     /// <summary>ISOLATED_MODE: the app opens no outbound connections at all and works with its own accounts.</summary>
     public bool Isolated { get; init; }
@@ -46,6 +46,9 @@ public sealed class SuiteSettings
     /// <summary>The internal address of Project Management, whose projects can be linked (SUITE_PROJECTS_URL), or empty.</summary>
     public string ProjectsUrl { get; init; } = "";
 
+    /// <summary>The internal address of Invoicing, which tells what has been invoiced (SUITE_INVOICED_TIME_URL), or empty.</summary>
+    public string InvoicedTimeUrl { get; init; } = "";
+
     /// <summary>The public base URL of the app without a trailing slash, or empty.</summary>
     public string PublicUrl { get; init; } = "";
 
@@ -61,8 +64,11 @@ public sealed class SuiteSettings
     /// <summary>Projects can be looked up in Project Management: SUITE_PROJECTS_URL is set and single sign-on is on.</summary>
     public bool ProjectsEnabled => Enabled && ProjectsUrl.Length > 0;
 
+    /// <summary>What has been invoiced can be asked from Invoicing: SUITE_INVOICED_TIME_URL is set and single sign-on is on.</summary>
+    public bool InvoicedTimeEnabled => Enabled && InvoicedTimeUrl.Length > 0;
+
     /// <summary>A single sign-on session keeps its tokens on the server, for the calls above.</summary>
-    public bool KeepsTokens => SuiteBarEnabled || DirectoryEnabled || ProjectsEnabled;
+    public bool KeepsTokens => SuiteBarEnabled || DirectoryEnabled || ProjectsEnabled || InvoicedTimeEnabled;
 
     public string SuiteApiUrl => SuiteInternalUrl.Length > 0 ? SuiteInternalUrl : SuiteUrl;
 
@@ -121,6 +127,7 @@ public sealed class SuiteSettings
             DirectoryUrls = [.. Get("SUITE_DIRECTORY_URL").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(url => Checked("SUITE_DIRECTORY_URL", url)).Distinct(StringComparer.Ordinal)],
             ProjectsUrl = Url("SUITE_PROJECTS_URL"),
+            InvoicedTimeUrl = Url("SUITE_INVOICED_TIME_URL"),
             PublicUrl = Url("PUBLIC_URL"),
         };
         if (settings.Enabled && settings.PublicUrl.Length == 0)

@@ -156,6 +156,7 @@ public static partial class SingleSignOn
         SuiteApi.Map(app);
         SuiteData.Map(app);
         SuiteTime.Map(app);
+        SuiteTimeProjects.Map(app);
         SuiteApi.MapUnknown(app);
         app.MapSuiteBar();
     }

@@ -153,7 +153,7 @@ and a browser for everyone. That is the default.
 | Offline | Not supported | The pages need a connection to the application's server all the time. The internet is not needed. |
 | Isolated | Supported | `ISOLATED_MODE=true` stops every outbound connection. See [Isolated mode](#isolated-mode). |
 | Headless | Not supported | Everything is done in the browser, and a command-line tool would save no step. A week can be exported as CSV or PDF. |
-| Suite-integrated | Supported | Single sign-on, the dashboard's figures, day and notifications, and customers from other apps. Business Suite 0.16.0 or later. Projects and billable time need Business Suite 0.20.0. |
+| Suite-integrated | Supported | Single sign-on, the dashboard's figures, day and notifications, and customers from other apps. Business Suite 0.16.0 or later. Projects and billable time need Business Suite 0.20.0, and the invoicing status a later one. |
 
 | | |
 | --- | --- |
@@ -193,7 +193,9 @@ reach the application.
 - **The suite's dashboard**: the bell and the administrators' messages are not shown. Everything else works.
 - **An app whose customers or projects are searched**: the search says that it does not answer, and you can type the
   customer or the project. When customers are searched in several apps, the others are still shown.
-- **In isolated mode**: no single sign-on, no customer or project search, no links and no suite features. Links that were
+- **Invoicing**: the page *Invoicing status* shows the approved billable hours and says that it is not known what has been
+  invoiced. It never shows such hours as not invoiced.
+- **In isolated mode**: no single sign-on, no customer or project search, no invoicing status, no links and no suite features. Links that were
   made earlier are kept and are back when the mode is turned off. The dashboard shows Timesheet as
   not reachable.
 
@@ -202,7 +204,7 @@ reach the application.
 - **A small company on one computer**: `docker compose up -d` as in [Quick start](#quick-start). It listens only on that
   computer until you put a reverse proxy with HTTPS in front of it.
 - **In the suite**: `OIDC_ISSUER`, `PUBLIC_URL`, `SUITE_URL` and `SUITE_DIRECTORY_URL`; the suite's Compose file sets
-  them for you. `SUITE_PROJECTS_URL` is for Project Management.
+  them for you. `SUITE_PROJECTS_URL` is for Project Management and `SUITE_INVOICED_TIME_URL` for Invoicing.
 - **In a closed network**: load the image from a file, tag it `timesheet:local`, and start with `ISOLATED_MODE=true docker compose up -d --no-build`.
 
 How the modes work in the whole suite:
@@ -212,7 +214,8 @@ How the modes work in the whole suite:
 
 Every integration is optional and off until its setting is given. They follow the suite's
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md). Projects, hours of a project,
-billable time and the file for Mileage Tracker are in Timesheet 0.3.0 and later.
+billable time and the file for Mileage Tracker are in Timesheet 0.3.0 and later. The invoicing status and opening a project from
+Quotation Calculator come in the next release.
 
 | Application | Integration | Data exchanged | Requirements |
 | --- | --- | --- | --- |
@@ -225,6 +228,8 @@ billable time and the file for Mileage Tracker are in Timesheet 0.3.0 and later.
 | [Project Management](https://github.com/JSP-IT/project-management) | Projects, to this app | Name, code, customer, whether billable, and a link | `SUITE_PROJECTS_URL`, single sign-on, a role in Project Management |
 | Project Management | Hours of a project, from this app | Only sums: recorded, approved and billable minutes, and the last day | A link to the project here, and `SUITE_HOURS_URL` in Project Management |
 | [Invoicing](https://github.com/JSP-IT/invoicing) | Billable time, from this app | Approved billable entries: day, minutes, description, the person's name, project and customer | An administrator or a supervisor here, and `SUITE_BILLABLE_TIME_URL` in Invoicing |
+| Invoicing | Invoiced time, to this app | Which entries are on a draft or an issued invoice, with the invoice's name and link. Nothing is stored here | `SUITE_INVOICED_TIME_URL`, single sign-on, a role in Invoicing |
+| Quotation Calculator | A new project, to this app | The project's name and code, its customer's name and business ID, whether billable, and their ids | An administrator here, and `SUITE_TIME_PROJECT_URL` in Quotation Calculator |
 | Mileage Tracker | Customers and projects, from this app as a file | Names, codes and ids of the chosen ones | Single sign-on here; Mileage Tracker 0.2.0 or later |
 
 **Example of the dashboard**: a supervisor sees "Weeks to approve: 3" on the suite's start page and opens the list from it.
@@ -239,6 +244,12 @@ release.
 **Example of the projects**: an administrator opens the project *Club house*
 and links it to *P-2027-005 Club room renovation*. Its entries, weeks and approvals do not change, and Project Management
 can now compare the planned hours with the recorded ones.
+
+**Example of invoicing**: a supervisor opens *Invoicing status* from **Approvals** at the beginning of a month. The page shows
+how many approved hours of each project are not on any invoice yet, so the missing ones are found before the next invoices.
+
+**Example of a new project**: an administrator makes a project of an accepted quotation in Quotation Calculator and chooses to
+open it in Timesheet too. Everyone can record hours on it at once.
 
 **Example of the file**: under **Projects**, an administrator opens *Project reference file*, chooses the
 projects and downloads the file for Mileage Tracker.
@@ -258,6 +269,7 @@ With [single sign-on](#single-sign-on), the application can be a part of
 | `SUITE_INTERNAL_URL` | The dashboard's address for calls from the server, when it is another one. |
 | `SUITE_DIRECTORY_URL` | The address of Customer Management, Quotation Calculator or Contract Reminder for calls from the server. Its customers can then be searched for a project. Several addresses separated by commas: all are searched, and the results are shown by app in this order. |
 | `SUITE_PROJECTS_URL` | The address of Project Management for calls from the server. Its projects can then be linked. |
+| `SUITE_INVOICED_TIME_URL` | The address of Invoicing for calls from the server. Administrators and supervisors can then see which approved hours have been invoiced. |
 
 - **Sign-in and roles**: every call has the person's own access token, so the other app shows only what the person may
   see. Searching customers and projects needs the administrator's role here.
@@ -273,6 +285,14 @@ With [single sign-on](#single-sign-on), the application can be a part of
   from there. One project there is linked to at most one here. Under **Customers**, a customer that is already here is
   linked to the same customer in another app. Linking changes only the link: names, codes and business IDs stay, and
   recorded entries are never touched. A link can be removed, and the audit log has both.
+- **Invoicing status**: an administrator sees everybody's approved billable hours, and a supervisor those of the teams they lead,
+  for at most 184 days at a time. An entry is *not invoiced* only when Invoicing gave a whole answer without it. Without an
+  answer, without a role in Invoicing or when it has more entries than it can give, the page says that it is not known. An entry
+  with a newer version than the invoiced one is marked as changed after invoicing. The entries do not change.
+- **A project opened from Quotation Calculator** is linked to the one in Project Management, and opening it again gives the same
+  project. Its customer is the one linked to the same record, or the only one with the same business ID when that is not
+  linked elsewhere; otherwise a new one. A customer is never chosen by name alone, so a new one whose name is in use gets a number
+  after it. A missing or used code is replaced with a free one.
 - **Billing the same hours once** is Invoicing's responsibility. Timesheet gives each entry a permanent id and a version
   that grows when the entry changes, and gives only entries of weeks that are approved at that moment. It has no prices.
 - **When the other side is away or isolated**: see [When something is not available](#when-something-is-not-available).

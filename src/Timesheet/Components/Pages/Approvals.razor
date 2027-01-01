@@ -2,6 +2,7 @@
 @inherits WorkPage
 @attribute [Authorize(Roles = "Supervisor,Admin")]
 @inject WeekService Weeks
+@inject SuiteSettings Suite
 
 <PageTitle>@T["nav.approvals"] – @T["app.name"]</PageTitle>
 
@@ -10,6 +11,10 @@
         <h1>@T["nav.approvals"]</h1>
         <p>@T["approvals.subtitle"]</p>
     </div>
+    @if (Suite.InvoicedTimeEnabled)
+    {
+        <a href="/invoiced-time">@T["invoiced.title"]</a>
+    }
 </div>
 
 <section class="card">
