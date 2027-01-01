@@ -57,8 +57,10 @@ By JSP-IT Solutions.
 | **Approvals** | **Approving a week** |
 | ![The same week in the dark theme](docs/screenshots/week-dark.png) | ![The audit log](docs/screenshots/audit.png) |
 | **Dark theme** | **Audit log** (administrators) |
-| <img src="docs/screenshots/week-phone.png" alt="The week on a phone" width="300"> | |
-| **Phone** | |
+| <img src="docs/screenshots/week-phone.png" alt="The week on a phone" width="300"> | ![Approved hours by project, and which of them have been invoiced](docs/screenshots/invoiced-time.png) |
+| **Phone** | **Invoicing status** (administrators, with Invoicing in the suite) |
+| ![Projects, with a search for customers of other apps and for projects of Project Management](docs/screenshots/projects.png) | |
+| **Projects** (administrators) | |
 
 <details>
 <summary>Kuvat suomeksi (in Finnish)</summary>
@@ -71,6 +73,8 @@ By JSP-IT Solutions.
 | **Hyväksynnät** | **Tapahtumaloki** (ylläpitäjät) |
 | ![Sama viikko tummalla teemalla](docs/screenshots/fi/week-dark.png) | <img src="docs/screenshots/fi/week-phone.png" alt="Viikko puhelimella" width="300"> |
 | **Tumma teema** | **Puhelin** |
+| ![Hyväksytyt tunnit projekteittain ja mitkä niistä on laskutettu](docs/screenshots/fi/invoiced-time.png) | ![Projektit sekä asiakkaan haku muista sovelluksista ja projektin haku Projektinhallinnasta](docs/screenshots/fi/projects.png) |
+| **Laskutustilanne** (ylläpitäjät, kun sarjassa on Laskutus) | **Projektit** (ylläpitäjät) |
 
 </details>
 
@@ -105,7 +109,7 @@ POSTGRES_PASSWORD=change-me docker compose -f compose.yaml -f compose.postgres.y
 ### Ready-made image
 
 Each [release](https://github.com/JSP-IT/timesheet/releases) has an image for `linux/amd64` and `linux/arm64`:
-`ghcr.io/jsp-it/timesheet:<version>`, for example `0.3.0`, or `0.3` for the latest 0.3 release. To use it with the
+`ghcr.io/jsp-it/timesheet:<version>`, for example `0.4.0`, or `0.4` for the latest 0.4 release. To use it with the
 Compose files instead of building one:
 
 ```bash
@@ -214,8 +218,8 @@ How the modes work in the whole suite:
 
 Every integration is optional and off until its setting is given. They follow the suite's
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md). Projects, hours of a project,
-billable time and the file for Mileage Tracker are in Timesheet 0.3.0 and later. The invoicing status and opening a project from
-Quotation Calculator come in the next release.
+billable time and the file for Mileage Tracker are in Timesheet 0.4.0 and later. The invoicing status and opening a project from
+Quotation Calculator are in 0.4.0 and later.
 
 | Application | Integration | Data exchanged | Requirements |
 | --- | --- | --- | --- |
@@ -223,7 +227,7 @@ Quotation Calculator come in the next release.
 | Business Suite | Example data, export and import, both ways | The organisation's records as one file, for administrators | The same |
 | Business Suite | Bell and messages, to this app | What the dashboard shows in every app | `SUITE_URL` |
 | Quotation Calculator | Customers, to this app | Name, business ID and a link | `SUITE_DIRECTORY_URL`, single sign-on, a role in Quotation Calculator |
-| Contract Reminder | Partners, to this app | Name, business ID and a link | The same. Before 0.3.0 only one app at a time |
+| Contract Reminder | Partners, to this app | Name, business ID and a link | The same. Before 0.4.0 only one app at a time |
 | [Customer Management](https://github.com/JSP-IT/customer-management) | Customers, to this app | Name, business ID and a link | The same |
 | [Project Management](https://github.com/JSP-IT/project-management) | Projects, to this app | Name, code, customer, whether billable, and a link | `SUITE_PROJECTS_URL`, single sign-on, a role in Project Management |
 | Project Management | Hours of a project, from this app | Only sums: recorded, approved and billable minutes, and the last day | A link to the project here, and `SUITE_HOURS_URL` in Project Management |
@@ -238,8 +242,7 @@ Quotation Calculator come in the next release.
 on the projects page and pick it, and the business ID comes with it.
 
 **Example of Today**: a week that you have not submitted stays under *Overdue or waiting* on the dashboard until you
-submit it, and a supervisor sees each week that waits for approval there, also on the days after it came. From the next
-release.
+submit it, and a supervisor sees each week that waits for approval there, also on the days after it came.
 
 **Example of the projects**: an administrator opens the project *Club house*
 and links it to *P-2027-005 Club room renovation*. Its entries, weeks and approvals do not change, and Project Management

@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
 ### Added
 
 - **What has not been invoiced yet.** With the new setting `SUITE_INVOICED_TIME_URL`, administrators and supervisors have the
@@ -108,7 +110,8 @@ First release.
 - Isolated mode without outbound connections.
 - Finnish and English, SQLite and PostgreSQL, a Docker image and sample data.
 
-[Unreleased]: https://github.com/JSP-IT/timesheet/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/timesheet/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/JSP-IT/timesheet/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/timesheet/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JSP-IT/timesheet/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/JSP-IT/timesheet/compare/v0.1.0...v0.1.1
