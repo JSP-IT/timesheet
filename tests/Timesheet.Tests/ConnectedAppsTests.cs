@@ -24,6 +24,7 @@ public sealed class FakeApps : HttpMessageHandler
     public const string CustomersUrl = "http://customers.example.test";
     public const string PartnersUrl = "http://contracts.example.test";
     public const string InvoicingUrl = "http://invoicing.example.test";
+    public const string StaffUrl = "http://staff.example.test";
 
     public const string Projects = """
         {"contract": 1, "app": "project-management", "name": "Project Management", "items": [
@@ -60,12 +61,13 @@ public sealed class FakeApps : HttpMessageHandler
         settings["SUITE_DIRECTORY_URL"] = $"{CustomersUrl}/, {PartnersUrl}";
         settings["SUITE_PROJECTS_URL"] = ProjectsUrl;
         settings["SUITE_INVOICED_TIME_URL"] = InvoicingUrl;
+        settings["SUITE_ABSENCES_URL"] = StaffUrl;
         return settings;
     }
 
     public void AddTo(IServiceCollection services)
     {
-        foreach (var name in new[] { SuiteDirectory.HttpClientName, SuiteProjects.HttpClientName, SuiteInvoicedTime.HttpClientName })
+        foreach (var name in new[] { SuiteDirectory.HttpClientName, SuiteProjects.HttpClientName, SuiteInvoicedTime.HttpClientName, SuiteAbsences.HttpClientName })
         {
             services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new ForwardingHandler(this));
         }

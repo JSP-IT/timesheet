@@ -199,7 +199,8 @@ reach the application.
   customer or the project. When customers are searched in several apps, the others are still shown.
 - **Invoicing**: the page *Invoicing status* shows the approved billable hours and says that it is not known what has been
   invoiced. It never shows such hours as not invoiced.
-- **In isolated mode**: no single sign-on, no customer or project search, no invoicing status, no links and no suite features. Links that were
+- **Staff Manager**: the week says that the absences are not known. It never shows a person as being at work for that reason.
+- **In isolated mode**: no single sign-on, no customer or project search, no invoicing status, no absences, no links and no suite features. Links that were
   made earlier are kept and are back when the mode is turned off. The dashboard shows Timesheet as
   not reachable.
 
@@ -208,7 +209,8 @@ reach the application.
 - **A small company on one computer**: `docker compose up -d` as in [Quick start](#quick-start). It listens only on that
   computer until you put a reverse proxy with HTTPS in front of it.
 - **In the suite**: `OIDC_ISSUER`, `PUBLIC_URL`, `SUITE_URL` and `SUITE_DIRECTORY_URL`; the suite's Compose file sets
-  them for you. `SUITE_PROJECTS_URL` is for Project Management and `SUITE_INVOICED_TIME_URL` for Invoicing.
+  them for you. `SUITE_PROJECTS_URL` is for Project Management, `SUITE_INVOICED_TIME_URL` for Invoicing and `SUITE_ABSENCES_URL` for
+  Staff Manager.
 - **In a closed network**: load the image from a file, tag it `timesheet:local`, and start with `ISOLATED_MODE=true docker compose up -d --no-build`.
 
 How the modes work in the whole suite:
@@ -219,7 +221,7 @@ How the modes work in the whole suite:
 Every integration is optional and off until its setting is given. They follow the suite's
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md). Projects, hours of a project,
 billable time and the file for Mileage Tracker are in Timesheet 0.4.0 and later. The invoicing status and opening a project from
-Quotation Calculator are in 0.4.0 and later.
+Quotation Calculator are in 0.4.0 and later. Absences on the week are in 0.5.0 and later.
 
 | Application | Integration | Data exchanged | Requirements |
 | --- | --- | --- | --- |
@@ -233,6 +235,7 @@ Quotation Calculator are in 0.4.0 and later.
 | Project Management | Hours of a project, from this app | Only sums: recorded, approved and billable minutes, and the last day | A link to the project here, and `SUITE_HOURS_URL` in Project Management |
 | [Invoicing](https://github.com/JSP-IT/invoicing) | Billable time, from this app | Approved billable entries: day, minutes, description, the person's name, project and customer | An administrator or a supervisor here, and `SUITE_BILLABLE_TIME_URL` in Invoicing |
 | Invoicing | Invoiced time, to this app | Which entries are on a draft or an issued invoice, with the invoice's name and link. Nothing is stored here | `SUITE_INVOICED_TIME_URL`, single sign-on, a role in Invoicing |
+| [Staff Manager](https://github.com/JSP-IT/staff-manager) | Absences on the week, to this app | The days of approved absences. Never the type or the reason. Nothing is stored here | Staff Manager 0.4.0 or later, `SUITE_ABSENCES_URL`, single sign-on, a role in Staff Manager |
 | Quotation Calculator | A new project, to this app | The project's name and code, its customer's name and business ID, whether billable, and their ids | An administrator here, and `SUITE_TIME_PROJECT_URL` in Quotation Calculator |
 | Mileage Tracker | Customers and projects, from this app as a file | Names, codes and ids of the chosen ones | Single sign-on here; Mileage Tracker 0.2.0 or later |
 
@@ -257,7 +260,10 @@ open it in Timesheet too. Everyone can record hours on it at once.
 **Example of the file**: under **Projects**, an administrator opens *Project reference file*, chooses the
 projects and downloads the file for Mileage Tracker.
 
-There is no connection to Staff Manager: people, teams and absences are kept separately in both. Your own weeks that
+**Example of the absences**: a supervisor approves the weeks of the team. One week has no hours on Thursday and Friday, and it
+tells that the person is away on those days, so there is no need to ask.
+
+People and teams are kept separately here and in Staff Manager. Your own weeks that
 have not been submitted are also in the agenda that Business Calendar and Meeting Minutes read,
 when this app's address is in their `SUITE_AGENDA_URLS`.
 
@@ -273,6 +279,7 @@ With [single sign-on](#single-sign-on), the application can be a part of
 | `SUITE_DIRECTORY_URL` | The address of Customer Management, Quotation Calculator or Contract Reminder for calls from the server. Its customers can then be searched for a project. Several addresses separated by commas: all are searched, and the results are shown by app in this order. |
 | `SUITE_PROJECTS_URL` | The address of Project Management for calls from the server. Its projects can then be linked. |
 | `SUITE_INVOICED_TIME_URL` | The address of Invoicing for calls from the server. Administrators and supervisors can then see which approved hours have been invoiced. |
+| `SUITE_ABSENCES_URL` | The address of Staff Manager for calls from the server. The week then shows the days that the person is away. |
 
 - **Sign-in and roles**: every call has the person's own access token, so the other app shows only what the person may
   see. Searching customers and projects needs the administrator's role here.
@@ -288,6 +295,10 @@ With [single sign-on](#single-sign-on), the application can be a part of
   from there. One project there is linked to at most one here. Under **Customers**, a customer that is already here is
   linked to the same customer in another app. Linking changes only the link: names, codes and business IDs stay, and
   recorded entries are never touched. A link can be removed, and the audit log has both.
+- **Absences**: the week shows the days that the person is away, by the rights of the one who looks at it in Staff Manager:
+  everyone sees their own, and there also those of their team and reports. A person is found there by the email address. An
+  absence is not hours: it is not counted in any total, report or approval, and it does not prevent recording time. Hours on such
+  a day are pointed out. When Staff Manager gives no whole answer, the week says that the absences are not known.
 - **Invoicing status**: an administrator sees everybody's approved billable hours, and a supervisor those of the teams they lead,
   for at most 184 days at a time. An entry is *not invoiced* only when Invoicing gave a whole answer without it. Without an
   answer, without a role in Invoicing or when it has more entries than it can give, the page says that it is not known. An entry
