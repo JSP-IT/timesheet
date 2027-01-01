@@ -6,8 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
-Customer Management, Project Management and Invoicing have not been released yet. The parts for them are ready on this side
-and off until their settings are given.
+## [0.3.0] - 2027-01-01
 
 ### Added
 
@@ -98,7 +97,8 @@ First release.
 - Isolated mode without outbound connections.
 - Finnish and English, SQLite and PostgreSQL, a Docker image and sample data.
 
-[Unreleased]: https://github.com/JSP-IT/timesheet/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/timesheet/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/JSP-IT/timesheet/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JSP-IT/timesheet/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/JSP-IT/timesheet/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/JSP-IT/timesheet/releases/tag/v0.1.0

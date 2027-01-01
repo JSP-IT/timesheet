@@ -98,7 +98,7 @@ later `time`.
 
 ## Links to other apps
 
-From the version after 0.2.0. A project can be linked to a project of Project Management, and a customer to a customer of
+From version 0.3.0. A project can be linked to a project of Project Management, and a customer to a customer of
 Customer Management, Quotation Calculator or Contract Reminder. The endpoints below use these ids:
 
 | Record | `app` and `id` when it is linked | Otherwise |
@@ -109,8 +109,6 @@ Customer Management, Quotation Calculator or Contract Reminder. The endpoints be
 
 A customer that was found in another app with version 0.2.0 or earlier has no id until it is found or linked again, so
 it goes by Timesheet's own id. `name`, `code` and `businessId` are those in Timesheet; a missing one is an empty string.
-
-Project Management, Customer Management and Invoicing have not been released yet.
 
 ## Hours of a project
 
@@ -211,7 +209,7 @@ signed in for the first time, add the example data again.
 | `users` | `ref`, `email`, `name`, `active` and `prefs` (`locale`, `timeZone`) |
 | `data.settings` | `organizationName`, `timeZone` |
 | `data.teams` | With `members`: `user` (a `ref`) and `lead` |
-| `data.customers`, `data.projects` | As on the projects page, with the links to other apps: `sourceApp`, `sourceId`, `sourceTitle` and `sourceUrl`, and the customer's `sourceName`. The ids and titles, and the links of projects, are from the version after 0.2.0; a document without them is still imported. |
+| `data.customers`, `data.projects` | As on the projects page, with the links to other apps: `sourceApp`, `sourceId`, `sourceTitle` and `sourceUrl`, and the customer's `sourceName`. The ids and titles, and the links of projects, are from version 0.3.0; a document without them is still imported. |
 | `data.entries` | `date`, `start` and `end` in UTC or null, `minutes`, `timeZone`, `projectId`, `description`, `billable` |
 | `data.weeks` | `monday`, `status` and the approval `steps` |
 | `data.audit` | The audit log, except the exports, imports and example data of this installation |
