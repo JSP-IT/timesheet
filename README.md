@@ -105,7 +105,7 @@ POSTGRES_PASSWORD=change-me docker compose -f compose.yaml -f compose.postgres.y
 ### Ready-made image
 
 Each [release](https://github.com/JSP-IT/timesheet/releases) has an image for `linux/amd64` and `linux/arm64`:
-`ghcr.io/jsp-it/timesheet:<version>`, for example `0.2.0`, or `0.2` for the latest 0.2 release. To use it with the
+`ghcr.io/jsp-it/timesheet:<version>`, for example `0.3.0`, or `0.3` for the latest 0.3 release. To use it with the
 Compose files instead of building one:
 
 ```bash
@@ -153,7 +153,7 @@ and a browser for everyone. That is the default.
 | Offline | Not supported | The pages need a connection to the application's server all the time. The internet is not needed. |
 | Isolated | Supported | `ISOLATED_MODE=true` stops every outbound connection. See [Isolated mode](#isolated-mode). |
 | Headless | Not supported | Everything is done in the browser, and a command-line tool would save no step. A week can be exported as CSV or PDF. |
-| Suite-integrated | Supported | Single sign-on, the dashboard's figures, day and notifications, and customers from other apps. Business Suite 0.16.0 or later. Projects, billable time and the file for Mileage Tracker from the next release of Timesheet. |
+| Suite-integrated | Supported | Single sign-on, the dashboard's figures, day and notifications, and customers from other apps. Business Suite 0.16.0 or later. Projects and billable time need Business Suite 0.20.0. |
 
 | | |
 | --- | --- |
@@ -202,7 +202,7 @@ reach the application.
 - **A small company on one computer**: `docker compose up -d` as in [Quick start](#quick-start). It listens only on that
   computer until you put a reverse proxy with HTTPS in front of it.
 - **In the suite**: `OIDC_ISSUER`, `PUBLIC_URL`, `SUITE_URL` and `SUITE_DIRECTORY_URL`; the suite's Compose file sets
-  them for you. `SUITE_PROJECTS_URL` is for Project Management, which has not been released yet.
+  them for you. `SUITE_PROJECTS_URL` is for Project Management.
 - **In a closed network**: load the image from a file, tag it `timesheet:local`, and start with `ISOLATED_MODE=true docker compose up -d --no-build`.
 
 How the modes work in the whole suite:
@@ -210,10 +210,9 @@ How the modes work in the whole suite:
 
 ## Integrations with other JSP-IT applications
 
-Every integration is optional and off until its setting is given. Customer Management, Project Management and Invoicing
-**have not been released yet**: this side of the connections is ready and tested against the suite's
-[integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md), but not against the
-apps themselves. The rows marked *next release* come in the version of Timesheet after 0.2.0.
+Every integration is optional and off until its setting is given. They follow the suite's
+[integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md). Projects, hours of a project,
+billable time and the file for Mileage Tracker are in Timesheet 0.3.0 and later.
 
 | Application | Integration | Data exchanged | Requirements |
 | --- | --- | --- | --- |
@@ -221,12 +220,12 @@ apps themselves. The rows marked *next release* come in the version of Timesheet
 | Business Suite | Example data, export and import, both ways | The organisation's records as one file, for administrators | The same |
 | Business Suite | Bell and messages, to this app | What the dashboard shows in every app | `SUITE_URL` |
 | Quotation Calculator | Customers, to this app | Name, business ID and a link | `SUITE_DIRECTORY_URL`, single sign-on, a role in Quotation Calculator |
-| Contract Reminder | Partners, to this app | Name, business ID and a link | The same. In 0.2.0 one of the two apps at a time; from the next release several |
-| Customer Management (not released yet) | Customers, to this app | Name, business ID and a link | The same, *next release* |
-| Project Management (not released yet) | Projects, to this app | Name, code, customer, whether billable, and a link | `SUITE_PROJECTS_URL`, single sign-on, a role in Project Management; *next release* |
-| Project Management (not released yet) | Hours of a project, from this app | Only sums: recorded, approved and billable minutes, and the last day | A link to the project here, and `SUITE_HOURS_URL` in Project Management; *next release* |
-| Invoicing (not released yet) | Billable time, from this app | Approved billable entries: day, minutes, description, the person's name, project and customer | An administrator or a supervisor here, and `SUITE_BILLABLE_TIME_URL` in Invoicing; *next release* |
-| Mileage Tracker | Customers and projects, from this app as a file | Names, codes and ids of the chosen ones | Single sign-on here, *next release*. Mileage Tracker's import has not been released yet |
+| Contract Reminder | Partners, to this app | Name, business ID and a link | The same. Before 0.3.0 only one app at a time |
+| [Customer Management](https://github.com/JSP-IT/customer-management) | Customers, to this app | Name, business ID and a link | The same |
+| [Project Management](https://github.com/JSP-IT/project-management) | Projects, to this app | Name, code, customer, whether billable, and a link | `SUITE_PROJECTS_URL`, single sign-on, a role in Project Management |
+| Project Management | Hours of a project, from this app | Only sums: recorded, approved and billable minutes, and the last day | A link to the project here, and `SUITE_HOURS_URL` in Project Management |
+| [Invoicing](https://github.com/JSP-IT/invoicing) | Billable time, from this app | Approved billable entries: day, minutes, description, the person's name, project and customer | An administrator or a supervisor here, and `SUITE_BILLABLE_TIME_URL` in Invoicing |
+| Mileage Tracker | Customers and projects, from this app as a file | Names, codes and ids of the chosen ones | Single sign-on here; Mileage Tracker 0.2.0 or later |
 
 **Example of the dashboard**: a supervisor sees "Weeks to approve: 3" on the suite's start page and opens the list from it.
 
@@ -237,11 +236,11 @@ on the projects page and pick it, and the business ID comes with it.
 submit it, and a supervisor sees each week that waits for approval there, also on the days after it came. From the next
 release.
 
-**Example of the projects** (next release, needs Project Management): an administrator opens the project *Club house*
+**Example of the projects**: an administrator opens the project *Club house*
 and links it to *P-2027-005 Club room renovation*. Its entries, weeks and approvals do not change, and Project Management
 can now compare the planned hours with the recorded ones.
 
-**Example of the file** (next release): under **Projects**, an administrator opens *Project reference file*, chooses the
+**Example of the file**: under **Projects**, an administrator opens *Project reference file*, chooses the
 projects and downloads the file for Mileage Tracker.
 
 There is no connection to Staff Manager: people, teams and absences are kept separately in both. Your own weeks that
@@ -257,8 +256,8 @@ With [single sign-on](#single-sign-on), the application can be a part of
 | --- | --- |
 | `SUITE_URL` | The dashboard's address. Adds a link to it, the bell and the administrators' messages. |
 | `SUITE_INTERNAL_URL` | The dashboard's address for calls from the server, when it is another one. |
-| `SUITE_DIRECTORY_URL` | The address of Customer Management, Quotation Calculator or Contract Reminder for calls from the server. Its customers can then be searched for a project. From the next release several addresses separated by commas: all are searched, and the results are shown by app in this order. |
-| `SUITE_PROJECTS_URL` | From the next release: the address of Project Management for calls from the server. Its projects can then be linked. |
+| `SUITE_DIRECTORY_URL` | The address of Customer Management, Quotation Calculator or Contract Reminder for calls from the server. Its customers can then be searched for a project. Several addresses separated by commas: all are searched, and the results are shown by app in this order. |
+| `SUITE_PROJECTS_URL` | The address of Project Management for calls from the server. Its projects can then be linked. |
 
 - **Sign-in and roles**: every call has the person's own access token, so the other app shows only what the person may
   see. Searching customers and projects needs the administrator's role here.
@@ -270,7 +269,7 @@ With [single sign-on](#single-sign-on), the application can be a part of
   the session keeps its own language. An administrator who changes another person's language changes it only here.
 - **Who owns the data**: Timesheet owns the hours and their approvals, and its own projects. The customer belongs to the
   app it was found in; here is only a copy of the name, the business ID and the link.
-- **Links** (next release): under **Projects**, a project is linked to one in Project Management, or a new one is taken
+- **Links**: under **Projects**, a project is linked to one in Project Management, or a new one is taken
   from there. One project there is linked to at most one here. Under **Customers**, a customer that is already here is
   linked to the same customer in another app. Linking changes only the link: names, codes and business IDs stay, and
   recorded entries are never touched. A link can be removed, and the audit log has both.
