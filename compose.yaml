@@ -26,6 +26,7 @@ services:
       SUITE_INTERNAL_URL: ${SUITE_INTERNAL_URL:-}
       SUITE_DIRECTORY_URL: ${SUITE_DIRECTORY_URL:-}
       SUITE_PROJECTS_URL: ${SUITE_PROJECTS_URL:-}
+      SUITE_INVOICED_TIME_URL: ${SUITE_INVOICED_TIME_URL:-}
       # true: no outbound connections at all.
       ISOLATED_MODE: ${ISOLATED_MODE:-false}
     volumes:

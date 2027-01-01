@@ -20,6 +20,7 @@ They exist only when [single sign-on](../README.md#single-sign-on) is on and ans
 | `GET /api/suite/notifications` | any | What needs the person's attention |
 | `GET /api/suite/project-hours` | any | Sums of the time of linked projects, for Project Management |
 | `GET /api/suite/billable-time` | supervisor, admin | Approved billable entries, for Invoicing |
+| `POST /api/suite/time-projects` | admin | Opens a project of Project Management here, for Quotation Calculator |
 | `GET /api/suite/demo` | any | Whether there is example data |
 | `POST /api/suite/demo`, `DELETE /api/suite/demo` | admin | Adds or removes example data |
 | `GET /api/suite/export` | admin | Everything the organisation has in the app |
@@ -39,7 +40,7 @@ An error is a problem document (`application/problem+json`) with a stable `error
 | 400 | `validation` | A parameter is not valid. |
 | 401 | `unauthorized`, `invalid_token` | The token is missing or not valid. |
 | 403 | `forbidden` | No role in this app, a closed account, or the endpoint needs a higher role. |
-| 413 | `too_large` | The import is larger than 64 MB. |
+| 413 | `too_large` | The import is larger than 64 MB, or another request than 64 kB. |
 | 503 | `unavailable` | The keys of the single sign-on provider cannot be read. |
 
 A refused import answers plain JSON, as described [below](#export-and-import).
@@ -168,6 +169,49 @@ others get 403.
 - **`customer=customer:12` means Customer Management's customer 12.** Quotation Calculator has ids of the same form, so its
   customers are not found with this parameter; they are in the answer without it, with `app` `quotation-calculator`.
 - Nothing else is given of the person or the day: no address, times of day, notes or prices.
+
+### What has been invoiced
+
+Timesheet asks it from Invoicing, at the address in `SUITE_INVOICED_TIME_URL`, when an administrator or a supervisor opens the page
+*Invoicing status*: `GET /api/suite/invoiced-time?from=2027-02-01&to=2027-02-28` with the person's own token.
+
+- Whole weeks are asked for. An entry that was corrected after it was invoiced may now be on another day of its week, and Invoicing
+  knows it by the earlier day.
+- An entry is shown as not invoiced only when the answer is whole. An error, `more` `true`, or one entry that does not
+  follow the contract makes everything *not known*. Only the title and the link of an invoice may be missing.
+- Nothing of the answer is stored.
+
+## Opening a project
+
+`POST /api/suite/time-projects`, for administrators:
+
+```json
+{
+  "project": { "app": "project-management", "id": "project:5", "code": "P-2027-005", "name": "Club room renovation" },
+  "customer": { "app": "customer-management", "id": "customer:12", "name": "Asunto Oy Koivurinne", "businessId": "1234567-8" },
+  "billable": true
+}
+```
+
+The answer is 201 for a new project, and 200 with the one that is already linked to the same project, which does not change:
+
+```json
+{
+  "contract": 1,
+  "app": "timesheet",
+  "name": "Timesheet",
+  "project": { "id": "timesheet-project:8", "title": "Club room renovation", "url": "https://timesheet.example.com/admin/projects?edit=8" }
+}
+```
+
+- `project.app`, which is always `project-management`, `project.id` and `project.name` are required. `code` has at most 30
+  characters. Without a code, or when it is in use, the project gets a free one, such as `P-2027-005-2` or `TS-1`.
+- `customer` is optional. When it is given, its `app`, `id` and `name` are required.
+- The customer is the one that is linked to the same record. Otherwise it is the only one with the same business ID, when it is not
+  linked to another record: it gets the link, and its name and business ID stay. Otherwise a new one is made. When its name is
+  in use, it gets a number after it, such as `Asunto Oy Koivurinne (2)`.
+- `billable` tells whether new entries are billable by default. Without it they are not.
+- Other fields are not read. Two requests at the same moment make one project.
 
 ## Project reference file
 

@@ -23,6 +23,7 @@ public sealed class FakeApps : HttpMessageHandler
     public const string ProjectsUrl = "http://projects.example.test";
     public const string CustomersUrl = "http://customers.example.test";
     public const string PartnersUrl = "http://contracts.example.test";
+    public const string InvoicingUrl = "http://invoicing.example.test";
 
     public const string Projects = """
         {"contract": 1, "app": "project-management", "name": "Project Management", "items": [
@@ -58,12 +59,13 @@ public sealed class FakeApps : HttpMessageHandler
         var settings = FakeOidcProvider.Settings(localLogin);
         settings["SUITE_DIRECTORY_URL"] = $"{CustomersUrl}/, {PartnersUrl}";
         settings["SUITE_PROJECTS_URL"] = ProjectsUrl;
+        settings["SUITE_INVOICED_TIME_URL"] = InvoicingUrl;
         return settings;
     }
 
     public void AddTo(IServiceCollection services)
     {
-        foreach (var name in new[] { SuiteDirectory.HttpClientName, SuiteProjects.HttpClientName })
+        foreach (var name in new[] { SuiteDirectory.HttpClientName, SuiteProjects.HttpClientName, SuiteInvoicedTime.HttpClientName })
         {
             services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => new ForwardingHandler(this));
         }
@@ -510,7 +512,7 @@ public sealed class ConnectedAppsEndpointTests
     }
 
     /// <summary>A signed-in person whose session has tokens for the other apps.</summary>
-    private static ClaimsPrincipal WithTokens(WebApp app, User user)
+    internal static ClaimsPrincipal WithTokens(WebApp app, User user)
     {
         var principal = Auth.AccountService.Principal(user);
         var session = app.Services.GetRequiredService<SuiteTokenStore>().Add(user.Id, new() { AccessToken = "token-of-ada", AccessTokenExpiresAt = app.Time.GetUtcNow().AddMinutes(5) });
@@ -742,10 +744,13 @@ public sealed class ConnectedAppsEndpointTests
         var client = await app.SignInAsync(ada);
         var page = await client.GetStringAsync("/admin/projects");
         Assert.Contains("Website", page, StringComparison.Ordinal);
-        string[] hidden = ["p-find", "m-find", "projects.example.com", "/admin/customers", "/admin/references"];
+        string[] hidden = ["p-find", "m-find", "projects.example.com", "/admin/customers", "/admin/references", "/invoiced-time"];
         Assert.All(hidden, part => Assert.DoesNotContain(part, page, StringComparison.Ordinal));
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/admin/customers")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/admin/references")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/invoiced-time")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/reports/invoiced-time.csv?from=2027-01-01&to=2027-01-31")).StatusCode);
+        Assert.DoesNotContain("/invoiced-time", await client.GetStringAsync("/approvals"), StringComparison.Ordinal);
         using var form = new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = await WebApp.TokenAsync(client, "/"), ["project"] = "1" });
         Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsync("/admin/references.json", form)).StatusCode);
 

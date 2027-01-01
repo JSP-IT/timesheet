@@ -115,6 +115,10 @@
     private int? id;
     private Dictionary<string, string> taken = [];
 
+    /// <summary>The project to open for editing, in the links that other apps have.</summary>
+    [SupplyParameterFromQuery(Name = "edit")]
+    private int? Chosen { get; set; }
+
     /// <summary>Grows when the form is emptied, so that the searches start again too.</summary>
     private int round;
 
@@ -122,7 +126,14 @@
 
     private Project? Edited => projects.Find(p => p.Id == id);
 
-    protected override Task OnInitializedAsync() => TryAsync(_ => LoadAsync());
+    protected override Task OnInitializedAsync() => TryAsync(async _ =>
+    {
+        await LoadAsync();
+        if (projects.Find(p => p.Id == Chosen) is { } project)
+        {
+            Edit(project);
+        }
+    });
 
     private async Task LoadAsync()
     {

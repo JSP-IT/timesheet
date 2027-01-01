@@ -36,6 +36,13 @@ public static partial class SuiteIds
         return Of(customer.SourceApp, customer.SourceId, OwnCustomer, customer.Id);
     }
 
+    /// <summary>This app's own id of a project, also of a linked one.</summary>
+    public static string Own(Project project)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return OwnProject + project.Id.ToString(CultureInfo.InvariantCulture);
+    }
+
     public static string Of(TimeEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);

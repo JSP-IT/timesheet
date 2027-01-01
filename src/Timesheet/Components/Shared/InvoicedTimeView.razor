@@ -1,0 +1,159 @@
+@* The approved billable entries of a period with what is known of their invoicing. When it is not known, no entry and no
+   sum is told to be not invoiced. *@
+<div class="stack">
+    @if (!Known)
+    {
+        <div class="alert alert-warn" role="alert"><p><strong>@T["invoiced.not_known"]</strong> @T[Report.Problem!, InvoicingApp]</p></div>
+    }
+    @if (Report.More)
+    {
+        <div class="alert alert-warn" role="status">@T["invoiced.first"]</div>
+    }
+    @if (Report.Changed > 0)
+    {
+        <div class="alert alert-info" role="status">@T["invoiced.changed_count", Report.Changed, InvoicingApp]</div>
+    }
+    @if (Report.Rows.Count == 0)
+    {
+        <p class="card card-body muted" role="status">@T["invoiced.none"]</p>
+    }
+    else
+    {
+        <section class="card" id="i-projects" aria-labelledby="i-projects-title">
+            <div class="card-head"><h2 id="i-projects-title">@T["invoiced.projects"]</h2></div>
+            <div class="table-wrap">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">@T["entry.project"]</th>
+                            @if (Known)
+                            {
+                                <th scope="col" class="num">@T["invoiced.not_invoiced"]</th>
+                                <th scope="col" class="num">@T["invoiced.draft"]</th>
+                                <th scope="col" class="num">@T["invoiced.issued"]</th>
+                            }
+                            <th scope="col" class="num">@T["week.total"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var project in Report.Projects)
+                        {
+                            <tr>
+                                <th scope="row">@ProjectName(project.Project)
+                                    @if (project.Customer is { } customer)
+                                    {
+                                        <div class="hint">@customer.Name</div>
+                                    }
+                                </th>
+                                @if (Known)
+                                {
+                                    <td class="num"><strong>@Duration.Format(project.NotInvoiced)</strong></td>
+                                    <td class="num">@Duration.Format(project.Draft)</td>
+                                    <td class="num">@Duration.Format(project.Issued)</td>
+                                }
+                                <td class="num">@Duration.Format(project.Total)</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">@T["week.total"]</th>
+                            @if (Known)
+                            {
+                                <td class="num"><strong>@Duration.Format(Report.Projects.Sum(p => p.NotInvoiced))</strong></td>
+                                <td class="num">@Duration.Format(Report.Projects.Sum(p => p.Draft))</td>
+                                <td class="num">@Duration.Format(Report.Projects.Sum(p => p.Issued))</td>
+                            }
+                            <td class="num">@Duration.Format(Report.Projects.Sum(p => p.Total))</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </section>
+        <section class="card" id="i-entries" aria-labelledby="i-entries-title">
+            <div class="card-head">
+                <h2 id="i-entries-title">@T["invoiced.entries"]@(Known ? $": {T[InvoicedShow.Choices.First(c => c.Value == Show).Key]}" : "")</h2>
+                <a class="btn btn-secondary btn-sm" href="@FileUrl" download>@T["invoiced.download"]</a>
+            </div>
+            @if (rows.Count == 0)
+            {
+                <p class="card-body muted" role="status">@T["invoiced.none_shown"]</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table entries">
+                        <thead>
+                            <tr>
+                                <th scope="col">@T["entry.date"]</th>
+                                <th scope="col">@T["report.person"]</th>
+                                <th scope="col">@T["entry.project"]</th>
+                                <th scope="col">@T["entry.description"]</th>
+                                <th scope="col" class="num">@T["entry.duration"]</th>
+                                <th scope="col">@T["invoiced.state"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in rows)
+                            {
+                                <tr @key="row.Entry.Id">
+                                    <td class="nowrap">@(SuiteApi.TryGetDay(row.Entry.Date, out var day) ? Formats.Date(day) : row.Entry.Date)</td>
+                                    <td>@row.Entry.Person</td>
+                                    <td class="e-project">@ProjectName(row.Entry.Project)</td>
+                                    <td class="e-text">@row.Entry.Description</td>
+                                    <td class="num">@Duration.Format(row.Entry.Minutes)</td>
+                                    <td>
+                                        <span class="@BadgeClass(row.State)">@T[InvoicedShow.Key(row.State)]</span>
+                                        @if (row.Changed)
+                                        {
+                                            @(" ")<span class="badge badge-warn">@T["invoiced.changed"]</span>
+                                        }
+                                        @if (row.Url is not null)
+                                        {
+                                            <div><a class="small" href="@row.Url">@(row.Title ?? T["invoiced.invoice"])</a></div>
+                                        }
+                                        else if (row.Title is not null)
+                                        {
+                                            <div class="small muted">@row.Title</div>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private List<InvoicedRow> rows = [];
+
+    [Parameter, EditorRequired]
+    public InvoicedReport Report { get; set; } = default!;
+
+    /// <summary>One of <see cref="InvoicedShow"/>.</summary>
+    [Parameter, EditorRequired]
+    public string Show { get; set; } = InvoicedShow.NotInvoiced;
+
+    [Parameter, EditorRequired]
+    public string FileUrl { get; set; } = "";
+
+    private bool Known => Report.Problem is null;
+
+    private static string InvoicingApp => SuiteApps.Name(SuiteInvoicedTime.App, Text.CurrentLanguage);
+
+    protected override void OnParametersSet() => rows = [.. Report.Visible(Show)];
+
+    private string ProjectName(BillableProject? project) =>
+        project is null ? T["entry.no_project"] : project.Code.Length > 0 ? $"{project.Code} {project.Name}" : project.Name;
+
+    private static string BadgeClass(InvoicedState state) => state switch
+    {
+        InvoicedState.NotInvoiced => "badge badge-brand",
+        InvoicedState.Draft => "badge",
+        InvoicedState.Issued => "badge badge-ok",
+        _ => "badge badge-warn",
+    };
+}

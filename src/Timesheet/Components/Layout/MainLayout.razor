@@ -48,6 +48,10 @@
                                 {
                                     <a href="/admin/customers">@T["nav.customers"]</a>
                                 }
+                                @if (Suite.InvoicedTimeEnabled)
+                                {
+                                    <a href="/invoiced-time">@T["invoiced.title"]</a>
+                                }
                                 <a href="/admin/settings">@T["nav.settings"]</a>
                                 <a href="/admin/audit">@T["nav.audit"]</a>
                             </div>
@@ -71,6 +75,10 @@
                         @if (context.User.IsSupervisor())
                         {
                             <NavLink href="/approvals">@T["nav.approvals"]</NavLink>
+                            @if (Suite.InvoicedTimeEnabled)
+                            {
+                                <NavLink href="/invoiced-time">@T["invoiced.title"]</NavLink>
+                            }
                         }
                         @if (context.User.IsAdmin())
                         {

@@ -34,7 +34,12 @@ public sealed partial class SuiteCalls(SuiteTokenStore tokens, IHttpClientFactor
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(5);
 
     /// <summary>Asks one address. <paramref name="read"/> gives null for an answer that does not follow the contract.</summary>
-    public async Task<SuiteAnswer<T>> GetAsync<T>(ClaimsPrincipal user, string clientName, string url, string language, Func<JsonElement, T?> read, CancellationToken ct)
+    public Task<SuiteAnswer<T>> GetAsync<T>(ClaimsPrincipal user, string clientName, string url, string language, Func<JsonElement, T?> read, CancellationToken ct)
+        where T : class => GetAsync(user, clientName, url, language, read, MaxResponseBytes, ct);
+
+    /// <inheritdoc cref="GetAsync{T}(ClaimsPrincipal, string, string, string, Func{JsonElement, T}, CancellationToken)"/>
+    /// <remarks>For an answer that may be longer than usual: one of more than <paramref name="maxBytes"/> is not read.</remarks>
+    public async Task<SuiteAnswer<T>> GetAsync<T>(ClaimsPrincipal user, string clientName, string url, string language, Func<JsonElement, T?> read, int maxBytes, CancellationToken ct)
         where T : class
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -54,7 +59,7 @@ public sealed partial class SuiteCalls(SuiteTokenStore tokens, IHttpClientFactor
             switch (response.StatusCode)
             {
                 case HttpStatusCode.OK:
-                    await response.Content.LoadIntoBufferAsync(MaxResponseBytes, timeout.Token);
+                    await response.Content.LoadIntoBufferAsync(maxBytes, timeout.Token);
                     using (var body = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(timeout.Token)))
                     {
                         return read(body.RootElement) is { } answer ? new(answer) : Unavailable<T>(clientName, "unexpected answer");
@@ -67,7 +72,8 @@ public sealed partial class SuiteCalls(SuiteTokenStore tokens, IHttpClientFactor
                     return Unavailable<T>(clientName, ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture));
             }
         }
-        catch (Exception e) when (e is HttpRequestException or JsonException || (e is OperationCanceledException && !ct.IsCancellationRequested))
+        // InvalidOperationException: a text in the answer that is not valid Unicode.
+        catch (Exception e) when (e is HttpRequestException or JsonException or InvalidOperationException || (e is OperationCanceledException && !ct.IsCancellationRequested))
         {
             return Unavailable<T>(clientName, e.GetType().Name);
         }
