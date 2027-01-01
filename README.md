@@ -59,8 +59,8 @@ By JSP-IT Solutions.
 | **Dark theme** | **Audit log** (administrators) |
 | <img src="docs/screenshots/week-phone.png" alt="The week on a phone" width="300"> | ![Approved hours by project, and which of them have been invoiced](docs/screenshots/invoiced-time.png) |
 | **Phone** | **Invoicing status** (administrators, with Invoicing in the suite) |
-| ![Projects, with a search for customers of other apps and for projects of Project Management](docs/screenshots/projects.png) | |
-| **Projects** (administrators) | |
+| ![Projects, with a search for customers of other apps and for projects of Project Management](docs/screenshots/projects.png) | ![A week that tells on which days the person is away](docs/screenshots/week-absences.png) |
+| **Projects** (administrators) | **Days away** in the week (with Staff Manager in the suite) |
 
 <details>
 <summary>Kuvat suomeksi (in Finnish)</summary>
@@ -75,6 +75,8 @@ By JSP-IT Solutions.
 | **Tumma teema** | **Puhelin** |
 | ![Hyväksytyt tunnit projekteittain ja mitkä niistä on laskutettu](docs/screenshots/fi/invoiced-time.png) | ![Projektit sekä asiakkaan haku muista sovelluksista ja projektin haku Projektinhallinnasta](docs/screenshots/fi/projects.png) |
 | **Laskutustilanne** (ylläpitäjät, kun sarjassa on Laskutus) | **Projektit** (ylläpitäjät) |
+| ![Viikko kertoo, minä päivinä henkilö on poissa](docs/screenshots/fi/week-absences.png) | |
+| **Poissaolopäivät** viikolla (kun sarjassa on Henkilöstö) | |
 
 </details>
 
