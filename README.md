@@ -111,7 +111,7 @@ POSTGRES_PASSWORD=change-me docker compose -f compose.yaml -f compose.postgres.y
 ### Ready-made image
 
 Each [release](https://github.com/JSP-IT/timesheet/releases) has an image for `linux/amd64` and `linux/arm64`:
-`ghcr.io/jsp-it/timesheet:<version>`, for example `0.4.0`, or `0.4` for the latest 0.4 release. To use it with the
+`ghcr.io/jsp-it/timesheet:<version>`, for example `0.5.0`, or `0.5` for the latest 0.5 release. To use it with the
 Compose files instead of building one:
 
 ```bash
@@ -222,7 +222,7 @@ How the modes work in the whole suite:
 
 Every integration is optional and off until its setting is given. They follow the suite's
 [integration contract](https://github.com/JSP-IT/jsp-business-suite/blob/main/docs/integration.md). Projects, hours of a project,
-billable time and the file for Mileage Tracker are in Timesheet 0.4.0 and later. The invoicing status and opening a project from
+billable time and the file for Mileage Tracker are in Timesheet 0.3.0 and later. The invoicing status and opening a project from
 Quotation Calculator are in 0.4.0 and later. Absences on the week are in 0.5.0 and later.
 
 | Application | Integration | Data exchanged | Requirements |
@@ -231,7 +231,7 @@ Quotation Calculator are in 0.4.0 and later. Absences on the week are in 0.5.0 a
 | Business Suite | Example data, export and import, both ways | The organisation's records as one file, for administrators | The same |
 | Business Suite | Bell and messages, to this app | What the dashboard shows in every app | `SUITE_URL` |
 | Quotation Calculator | Customers, to this app | Name, business ID and a link | `SUITE_DIRECTORY_URL`, single sign-on, a role in Quotation Calculator |
-| Contract Reminder | Partners, to this app | Name, business ID and a link | The same. Before 0.4.0 only one app at a time |
+| Contract Reminder | Partners, to this app | Name, business ID and a link | The same. Before 0.3.0 only one app at a time |
 | [Customer Management](https://github.com/JSP-IT/customer-management) | Customers, to this app | Name, business ID and a link | The same |
 | [Project Management](https://github.com/JSP-IT/project-management) | Projects, to this app | Name, code, customer, whether billable, and a link | `SUITE_PROJECTS_URL`, single sign-on, a role in Project Management |
 | Project Management | Hours of a project, from this app | Only sums: recorded, approved and billable minutes, and the last day | A link to the project here, and `SUITE_HOURS_URL` in Project Management |

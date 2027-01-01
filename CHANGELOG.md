@@ -6,6 +6,8 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
 ### Added
 
 - **Absences on the week.** With the new setting `SUITE_ABSENCES_URL`, a week shows the days that the person is away by Staff
@@ -117,7 +119,8 @@ First release.
 - Isolated mode without outbound connections.
 - Finnish and English, SQLite and PostgreSQL, a Docker image and sample data.
 
-[Unreleased]: https://github.com/JSP-IT/timesheet/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/JSP-IT/timesheet/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/JSP-IT/timesheet/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/JSP-IT/timesheet/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/JSP-IT/timesheet/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/JSP-IT/timesheet/compare/v0.1.1...v0.2.0
