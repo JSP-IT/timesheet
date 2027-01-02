@@ -159,6 +159,7 @@ and a browser for everyone. That is the default.
 | Offline | Not supported | The pages need a connection to the application's server all the time. The internet is not needed. |
 | Isolated | Supported | `ISOLATED_MODE=true` stops every outbound connection. See [Isolated mode](#isolated-mode). |
 | Headless | Not supported | Everything is done in the browser, and a command-line tool would save no step. A week can be exported as CSV or PDF. |
+| Several organizations | Supported | One server for organizations that do not share anything, each with its own address, database and sign-in. Off by default. See [Several organizations on one server](#several-organizations-on-one-server). |
 | Suite-integrated | Supported | Single sign-on, the dashboard's figures, day and notifications, and customers from other apps. Business Suite 0.16.0 or later. Projects and billable time need Business Suite 0.20.0, and the invoicing status a later one. |
 
 | | |
@@ -189,6 +190,53 @@ docker compose logs app | grep "setup page"
 Versions 0.1.0 and 0.1.1 do not ask for a code, so with them turn the mode on and set the password while nobody else can
 reach the application.
 
+### Several organizations on one server
+
+An accounting office or a group of companies can serve several organizations from one server process. They share the
+program and the port, and nothing else: each has its own address, database, accounts, sign-in, keys, settings and
+background work. Without the setting `ORGANIZATIONS_PATH` nothing of this is in use, and an installation is for one
+organization as always.
+
+`ORGANIZATIONS_PATH` is a folder with a file for each organization. The name of the file, without `.json`, is the name of the
+organization: letters `a`–`z`, numbers and hyphens. The file has the same settings as an installation for one
+organization, for example `/organizations/acme.json`:
+
+```json
+{
+  "PUBLIC_URL": "https://hours.acme.example",
+  "OIDC_ISSUER": "https://auth.acme.example/realms/acme",
+  "OIDC_CLIENT_SECRET_FILE": "/run/secrets/acme-oidc"
+}
+```
+
+```bash
+docker run -d --name timesheet -p 127.0.0.1:8080:8080 -v timesheet-data:/data -v ./organizations:/organizations:ro \
+  -e ORGANIZATIONS_PATH=/organizations -e Security__SecureCookies=true -e Security__TrustedNetworks=172.16.0.0/12 timesheet:local
+```
+
+| Setting | Where | Meaning |
+| --- | --- | --- |
+| `ORGANIZATIONS_PATH` | Environment | The folder with the files. |
+| `ORGANIZATIONS_DATA_PATH` | Environment | Where the data is, by default `/data`. Each organization has a folder there with its name: `timesheet.db` and `keys`. |
+| `PUBLIC_URL` | File, required | The address of the organization. Its host chooses the organization, so every organization needs a host of its own. |
+| `HOSTS` | File | More hosts that lead to the organization, separated by commas, such as a name that other apps use inside the network. |
+| `Database:Provider`, `ConnectionStrings:Default` | File | `postgres` and a database of its own. Without them the organization has an SQLite file. |
+| The settings of [single sign-on](#single-sign-on), the suite and the other apps | File only | The server does not start when one of them is in its environment, because it would concern everybody. |
+| `ISOLATED_MODE` | Either | In the environment it concerns every organization, and then no file can have it. |
+
+- The folder is read every five seconds. A new file starts an organization, a changed one starts it again, and a removed
+  one stops it. The others go on. The data of a removed organization stays until you delete its folder or database.
+- **The reverse proxy must pass on the host** that the person's browser asked for, and let in only the hosts that are in use.
+  `X-Forwarded-Host` does not choose the organization.
+- A file with an unknown setting, or with an address or a database that another organization already has, is not used: the log tells
+  why, and the address answers 404. If such a mistake is made in the file of an organization that runs, it stops until the file is corrected.
+- An organization that cannot start, for example because its database is away, answers 503 and is tried again every 30 seconds.
+- `/health` at any other address tells about the process, and at the organization's address about that organization.
+- Every organization makes its first administrator at its own address, so do that right away, or set `AUTH_LOCAL_LOGIN` to `false`.
+- The organizations share the memory and the processor, are updated together, and all stop if the process stops. The
+  files can have secrets: let only the server read them. When an organization must not depend on the others in this way, give
+  it an installation of its own.
+
 ### When something is not available
 
 - **The application's server**: the pages stop working until it answers. A timer that was running goes on, because the
@@ -213,6 +261,8 @@ reach the application.
 - **In the suite**: `OIDC_ISSUER`, `PUBLIC_URL`, `SUITE_URL` and `SUITE_DIRECTORY_URL`; the suite's Compose file sets
   them for you. `SUITE_PROJECTS_URL` is for Project Management, `SUITE_INVOICED_TIME_URL` for Invoicing and `SUITE_ABSENCES_URL` for
   Staff Manager.
+- **Several companies on one server**: a file for each in the folder `ORGANIZATIONS_PATH`, as in
+  [Several organizations on one server](#several-organizations-on-one-server).
 - **In a closed network**: load the image from a file, tag it `timesheet:local`, and start with `ISOLATED_MODE=true docker compose up -d --no-build`.
 
 How the modes work in the whole suite:
@@ -431,12 +481,17 @@ docker compose start
 To restore, copy the files back to the stopped container with `docker compose cp ./backup/. app:/data`. With
 PostgreSQL, back the database up with `pg_dump`.
 
+With [several organizations](#several-organizations-on-one-server), the folder `/data/<name>` has the database and the keys of one
+organization. To restore only one, take its file out of the folder of the organizations, wait for the line in the log that says it
+has stopped, copy its data back and return the file. The folder of the files needs a backup too.
+
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). The application is ASP.NET Core and Blazor on .NET 10:
 
 - `src/Timesheet.Core`: weeks, durations, time zones and intervals, without other dependencies
 - `src/Timesheet/Work`: the rules and permissions
+- `src/Timesheet/Hosting`: several organizations in one process
 - `src/Timesheet/Suite`: single sign-on, isolated mode and the suite endpoints
 - `src/Timesheet/Data`: the database, its migrations and the constraints that also hold outside the application
 - `src/Timesheet/Components`: the pages

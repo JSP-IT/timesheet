@@ -6,6 +6,12 @@ All notable changes to this project are documented in this file. The format is b
 
 ## [Unreleased]
 
+### Added
+
+- **Several organizations on one server.** With the new setting `ORGANIZATIONS_PATH`, a folder with a settings file for each
+  organization, one server process serves many of them. Each has its own address, database, accounts, sign-in, keys and
+  settings. Organizations are added, changed and removed while the others go on. Without the setting nothing changes.
+
 ## [0.5.0] - 2027-01-01
 
 ### Added

@@ -11,7 +11,7 @@ public sealed class SuiteSettings
     public const string App = "timesheet";
 
     /// <summary>The settings that isolated mode ignores, for the note in the log.</summary>
-    private static readonly string[] Outbound =
+    internal static readonly string[] Outbound =
         ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_SECRET_FILE", "OIDC_PROVIDER_NAME", "SUITE_URL", "SUITE_INTERNAL_URL", "SUITE_DIRECTORY_URL",
             "SUITE_PROJECTS_URL", "SUITE_INVOICED_TIME_URL", "SUITE_ABSENCES_URL"];
 
