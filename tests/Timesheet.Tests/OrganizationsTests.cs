@@ -385,6 +385,28 @@ public sealed class OrganizationsTests
         await open.WaitAsync(TimeSpan.FromSeconds(5), Ct);
         Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(process, "acme.test"));
     }
+
+    [Fact]
+    public async Task AnAddressIsNotFoundOnlyWhenNothingUsesTheDatabaseAnyMore()
+    {
+        await using var process = await OrganizationsProcess.StartAsync(("acme", At("acme.test")));
+        // A form whose end has not come yet keeps the application from stopping.
+        using var tcp = new TcpClient();
+        await tcp.ConnectAsync(process.Address.Host, process.Address.Port, Ct);
+        var stream = tcp.GetStream();
+        await stream.WriteAsync("POST /login HTTP/1.1\r\nHost: acme.test\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 3\r\nConnection: close\r\n\r\na"u8.ToArray(), Ct);
+        await Task.Delay(200, Ct);
+
+        process.Remove("acme");
+        var reading = process.ReadAsync();
+        await Task.Delay(200, Ct);
+        Assert.False(reading.IsCompleted);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, await StatusAsync(process, "acme.test"));
+
+        await stream.WriteAsync("=b"u8.ToArray(), Ct);
+        await reading.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(process, "acme.test"));
+    }
 }
 
 /// <summary>The file of one organization and the settings of the process.</summary>

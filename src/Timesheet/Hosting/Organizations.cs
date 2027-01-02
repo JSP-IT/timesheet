@@ -98,7 +98,9 @@ internal sealed partial class Organizations(IConfiguration process, IHostEnviron
 
         foreach (var name in known.Keys.Except(files.Keys).ToList())
         {
-            await RemoveAsync(name);
+            await StopAsync(name);
+            known.Remove(name);
+            Publish();
             LogStopped(logger, name);
         }
         foreach (var (name, file) in files.OrderBy(f => f.Key, StringComparer.Ordinal))
@@ -109,7 +111,7 @@ internal sealed partial class Organizations(IConfiguration process, IHostEnviron
             {
                 continue;
             }
-            await RemoveAsync(name);
+            await StopAsync(name);
             known[name] = await StartAsync(name, digest, file, ct);
             Publish();
         }
@@ -124,7 +126,7 @@ internal sealed partial class Organizations(IConfiguration process, IHostEnviron
             using var stream = new MemoryStream(file);
             settings = OrganizationSettings.Load(name, stream, process);
             // The one that has the address or the database keeps it, whatever the file of another says.
-            foreach (var (other, its) in known.Where(k => k.Value.Settings is not null).Select(k => (k.Key, k.Value.Settings!)))
+            foreach (var (other, its) in known.Where(k => k.Key != name && k.Value.Settings is not null).Select(k => (k.Key, k.Value.Settings!)))
             {
                 if (its.Hosts.Intersect(settings.Hosts, StringComparer.Ordinal).FirstOrDefault() is { } host)
                 {
@@ -168,10 +170,15 @@ internal sealed partial class Organizations(IConfiguration process, IHostEnviron
         return await TimesheetApp.BuildAsync(builder);
     }
 
-    private async Task RemoveAsync(string name)
+    /// <summary>
+    /// Stops the application of an organization. Its address answers 503 until the organization has been started again or taken away, so an
+    /// address that answers 404 tells that nothing uses its database any more.
+    /// </summary>
+    private async Task StopAsync(string name)
     {
-        if (known.Remove(name, out var old))
+        if (known.TryGetValue(name, out var old) && old.App is not null)
         {
+            known[name] = old with { App = null, Server = null };
             Publish();
             await StopAsync(old);
         }
