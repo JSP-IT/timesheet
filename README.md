@@ -231,6 +231,8 @@ docker run -d --name timesheet -p 127.0.0.1:8080:8080 -v timesheet-data:/data -v
 - A file with an unknown setting, or with an address or a database that another organization already has, is not used: the log tells
   why, and the address answers 404. If such a mistake is made in the file of an organization that runs, it stops until the file is corrected.
 - An organization that cannot start, for example because its database is away, answers 503 and is tried again every 30 seconds.
+- An organization that is being stopped or started again answers 503 too. When its file has been taken away, 404 tells that it has
+  stopped and nothing uses its database any more.
 - `/health` at any other address tells about the process, and at the organization's address about that organization.
 - Every organization makes its first administrator at its own address, so do that right away, or set `AUTH_LOCAL_LOGIN` to `false`.
 - The organizations share the memory and the processor, are updated together, and all stop if the process stops. The
@@ -482,7 +484,7 @@ To restore, copy the files back to the stopped container with `docker compose cp
 PostgreSQL, back the database up with `pg_dump`.
 
 With [several organizations](#several-organizations-on-one-server), the folder `/data/<name>` has the database and the keys of one
-organization. To restore only one, take its file out of the folder of the organizations, wait for the line in the log that says it
+organization. To restore only one, take its file out of the folder of the organizations, wait until its address answers 404 and the log says it
 has stopped, copy its data back and return the file. The folder of the files needs a backup too.
 
 ## Development
