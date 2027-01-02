@@ -18,10 +18,13 @@ The tests run on PostgreSQL too: see [CONTRIBUTING.md](../CONTRIBUTING.md).
 ## Lasting rules
 
 - **Works alone**: every feature works with the app's own accounts, without the suite or any other service.
+- **Several organizations** (`ORGANIZATIONS_PATH`) run as applications of their own in one process, in `src/Timesheet/Hosting`. Never keep
+  anything that belongs to an organization in a static field or read it from the environment of the process: everybody
+  would share it. A new setting of an organization goes to the lists in `OrganizationSettings.cs` too.
 - **Operating modes**: standalone, server, isolated and suite-integrated. Do not add an offline or browser-only mode, a
   PWA, a command-line tool or a synchronization without a decision by the maintainers.
 - **One gate for outbound connections**: every request goes through `IHttpClientFactory`, whose clients all have
-  `Suite/OutboundGate.cs` (set in `Program.cs`). Never make an `HttpClient` by hand. The handlers of single sign-on have
+  `Suite/OutboundGate.cs` (set in `TimesheetApp.cs`). Never make an `HttpClient` by hand. The handlers of single sign-on have
   clients of their own, so they are not registered at all when `ISOLATED_MODE=true`. `IsolatedModeTests` checks this.
 - **Data**: the app owns time entries, weeks and approvals, projects, teams and its own customers. It has no shared
   database and never writes to another app. A customer or a project from another app is copied once with a link to
