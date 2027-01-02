@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using Npgsql;
+using Timesheet.Data;
 using Timesheet.Suite;
 
 namespace Timesheet.Hosting;
@@ -123,6 +124,9 @@ public sealed partial class OrganizationSettings
         }
         return new() { Name = name, Hosts = hosts, Values = values, Database = database };
     }
+
+    /// <summary>Closes the connections that the process keeps to the database. Only for an organization whose application has stopped.</summary>
+    internal void CloseConnections() => DatabaseProvider.CloseConnections(Values.GetValueOrDefault("Database:Provider"), Values["ConnectionStrings:Default"]!);
 
     /// <summary>The name of a host as it is compared: without the port and the dot at the end, in small letters.</summary>
     public static string HostName(string host)
