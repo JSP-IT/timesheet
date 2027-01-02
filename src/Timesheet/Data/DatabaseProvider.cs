@@ -1,5 +1,7 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Npgsql;
 
 namespace Timesheet.Data;
 
@@ -28,6 +30,21 @@ public static class DatabaseProvider
                 break;
             default:
                 throw new InvalidOperationException($"Unknown Database:Provider '{provider}'. Use sqlite or postgres.");
+        }
+    }
+
+    /// <summary>Closes the connections that the process keeps to the database of an application that has been stopped.</summary>
+    public static void CloseConnections(string? provider, string connectionString)
+    {
+        if ((provider ?? "sqlite").Trim().Equals("sqlite", StringComparison.OrdinalIgnoreCase))
+        {
+            using var sqlite = new SqliteConnection(connectionString);
+            SqliteConnection.ClearPool(sqlite);
+        }
+        else
+        {
+            using var postgres = new NpgsqlConnection(connectionString);
+            NpgsqlConnection.ClearPool(postgres);
         }
     }
 

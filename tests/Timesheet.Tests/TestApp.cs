@@ -148,6 +148,16 @@ public sealed class TestApp : IAsyncDisposable
         await DropDatabaseAsync(database);
     }
 
+    /// <summary>How many connections are open to a PostgreSQL database.</summary>
+    internal static async Task<long> ConnectionsAsync(string database)
+    {
+        await using var connection = new NpgsqlConnection(Server);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT count(*) FROM pg_stat_activity WHERE datname = @name", connection);
+        command.Parameters.AddWithValue("name", database);
+        return (long)(await command.ExecuteScalarAsync())!;
+    }
+
     internal static async Task DropDatabaseAsync(string database)
     {
         if (UsesPostgres)

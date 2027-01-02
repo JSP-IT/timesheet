@@ -182,6 +182,11 @@ public sealed class OrganizationsTests
             Assert.DoesNotContain("anna@example.com", await bill.GetStringAsync(Page("/admin/users"), Ct), StringComparison.Ordinal);
             // The third has been given the database of the first, by mistake or not.
             Assert.NotEqual(Runs, await StatusAsync(process, "copy.test"));
+            // When one has stopped, nothing keeps its database open: it can be restored or dropped.
+            process.Remove("copy");
+            process.Remove("acme");
+            await process.ReadAsync();
+            Assert.Equal(0, await TestApp.ConnectionsAsync(names[0]));
         }
         finally
         {
@@ -345,6 +350,35 @@ public sealed class OrganizationsTests
         // The data stayed, and so did the session of the one who was signed in.
         process.Write("beta", At("beta.test"));
         await process.ReadAsync();
+        Assert.Equal(HttpStatusCode.OK, (await bill.GetAsync(Page("/account"), Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task DataThatIsReplacedWhileTheOrganizationIsStoppedIsTakenIntoUse()
+    {
+        await using var process = await OrganizationsProcess.StartAsync(("acme", At("acme.test")), ("beta", At("beta.test")));
+        var (bill, _) = await process.AdminAsync("beta.test", "Bill");
+        var data = Path.Combine(process.Data, "acme");
+        process.Remove("acme");
+        await process.ReadAsync();
+        var backup = Directory.CreateDirectory(data + "-backup").FullName;
+        foreach (var file in Directory.EnumerateFiles(data))
+        {
+            File.Copy(file, Path.Combine(backup, Path.GetFileName(file)));
+        }
+        process.Write("acme", At("acme.test"));
+        await process.ReadAsync();
+        await process.AdminAsync("acme.test", "Anna");
+
+        // Back to the copy, in which nobody has an account yet.
+        process.Remove("acme");
+        await process.ReadAsync();
+        Directory.Delete(data, recursive: true);
+        Directory.Move(backup, data);
+        process.Write("acme", At("acme.test"));
+        await process.ReadAsync();
+        var (anna, _) = await process.AdminAsync("acme.test", "Anna");
+        Assert.Equal(HttpStatusCode.OK, (await anna.GetAsync(Page("/account"), Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await bill.GetAsync(Page("/account"), Ct)).StatusCode);
     }
 

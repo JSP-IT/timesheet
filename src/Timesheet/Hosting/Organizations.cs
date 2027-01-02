@@ -152,6 +152,7 @@ internal sealed partial class Organizations(IConfiguration process, IHostEnviron
             if (app is not null)
             {
                 await app.DisposeAsync();
+                settings?.CloseConnections();
             }
             return new(digest, settings, null, null, time.GetUtcNow());
         }
@@ -191,6 +192,8 @@ internal sealed partial class Organizations(IConfiguration process, IHostEnviron
             using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             await app.StopAsync(limit.Token);
             await app.DisposeAsync();
+            // The process keeps connections open for the next time. They would go on with the old file after the data has been replaced or deleted.
+            running.Settings!.CloseConnections();
         }
     }
 
